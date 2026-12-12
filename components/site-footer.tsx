@@ -24,7 +24,8 @@ const PHONE_DISPLAY = '+968 9702 1006'
 const EMAIL = 'Izzkaled@gmail.com'
 const MAPS_URL = 'https://maps.google.com/?q=Muscat,Oman'
 const INSTAGRAM =
-  process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() || 'https://www.instagram.com/'
+  process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() ||
+  'https://www.instagram.com/eventts.om?dmpr=dXIwM21rdjkwbGNr'
 const FACEBOOK =
   process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() || 'https://www.facebook.com/'
 const TIKTOK = process.env.NEXT_PUBLIC_TIKTOK_URL?.trim() || 'https://www.tiktok.com/'
@@ -163,7 +164,7 @@ export function SiteFooter() {
                     <li key={link.href + link.label}>
                       <Link
                         href={link.href}
-                        className="text-[15px] text-[var(--ink-soft)] transition hover:text-brand-palm"
+                        className="inline-flex min-h-11 items-center text-[15px] text-[var(--ink-soft)] transition hover:text-brand-palm"
                       >
                         {link.label}
                       </Link>
@@ -175,7 +176,7 @@ export function SiteFooter() {
                     <li key={link.href + link.label}>
                       <Link
                         href={link.href}
-                        className="text-[15px] text-[var(--ink-soft)] transition hover:text-brand-palm"
+                        className="inline-flex min-h-11 items-center text-[15px] text-[var(--ink-soft)] transition hover:text-brand-palm"
                       >
                         {link.label}
                       </Link>
@@ -194,7 +195,7 @@ export function SiteFooter() {
                 <li>
                   <a
                     href={`tel:+${WHATSAPP}`}
-                    className="flex items-start gap-2.5 text-[var(--ink-soft)] transition hover:text-brand-palm"
+                    className="flex min-h-11 items-start gap-2.5 text-[var(--ink-soft)] transition hover:text-brand-palm"
                   >
                     <Phone className="mt-0.5 size-4 shrink-0 text-brand-palm" strokeWidth={2} />
                     <span dir="ltr">{PHONE_DISPLAY}</span>
@@ -203,7 +204,7 @@ export function SiteFooter() {
                 <li>
                   <a
                     href={`mailto:${EMAIL}`}
-                    className="flex items-start gap-2.5 break-all text-[var(--ink-soft)] transition hover:text-brand-palm"
+                    className="flex min-h-11 items-start gap-2.5 break-all text-[var(--ink-soft)] transition hover:text-brand-palm"
                   >
                     <Mail className="mt-0.5 size-4 shrink-0 text-brand-palm" strokeWidth={2} />
                     {EMAIL}
@@ -214,7 +215,7 @@ export function SiteFooter() {
                     href={MAPS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-start gap-2.5 text-[var(--ink-soft)] transition hover:text-brand-palm"
+                    className="flex min-h-11 items-start gap-2.5 text-[var(--ink-soft)] transition hover:text-brand-palm"
                   >
                     <MapPin className="mt-0.5 size-4 shrink-0 text-brand-palm" strokeWidth={2} />
                     {t('footer.location')}
@@ -236,13 +237,13 @@ export function SiteFooter() {
                 aria-label={isAr ? 'المستندات القانونية' : 'Legal'}
                 className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1"
               >
-                <Link href="/privacy" className="transition hover:text-brand-palm">
+                <Link href="/privacy" className="inline-flex min-h-11 items-center transition hover:text-brand-palm">
                   {isAr ? 'سياسة الخصوصية' : 'Privacy'}
                 </Link>
                 <span aria-hidden className="text-[var(--line)]">
                   ·
                 </span>
-                <Link href="/terms" className="transition hover:text-brand-palm">
+                <Link href="/terms" className="inline-flex min-h-11 items-center transition hover:text-brand-palm">
                   {isAr ? 'الشروط والأحكام' : 'Terms'}
                 </Link>
               </nav>

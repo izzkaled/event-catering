@@ -17,6 +17,8 @@ import { toast } from 'sonner'
 import type { HospitalityService, PackageCategory, Supplier } from '@/lib/db/schema'
 import { DEFAULT_SUPPLIER_ID } from '@/lib/db/schema'
 import { ImageUploadField } from '@/components/admin/image-upload-field'
+import { PackageGalleryField } from '@/components/admin/package-gallery-field'
+import { DEFAULT_PACKAGE_COVER } from '@/lib/packages/cover'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -29,6 +31,7 @@ type ServiceLink = {
   service_id: string
   role: 'included' | 'optional' | 'addon' | 'recommended'
   custom_price_omr: string
+  visible: boolean
 }
 
 type FormState = {
@@ -48,6 +51,7 @@ type FormState = {
   max_guests: string
   hours_per_visit: string
   cover_image: string
+  gallery: string[]
   features_ar: string
   features_en: string
   status: string
@@ -75,7 +79,8 @@ const emptyForm = (): FormState => ({
   min_guests: '25',
   max_guests: '100',
   hours_per_visit: '4',
-  cover_image: '/images/brand/brand-table.webp',
+  cover_image: DEFAULT_PACKAGE_COVER,
+  gallery: [DEFAULT_PACKAGE_COVER],
   features_ar: '',
   features_en: '',
   status: 'draft',
@@ -155,7 +160,8 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
           min_guests: String(pkg.min_guests ?? pkg.visits_per_week ?? 25),
           max_guests: String(pkg.max_guests ?? pkg.visits_per_week ?? 100),
           hours_per_visit: String(pkg.hours_per_visit ?? 4),
-          cover_image: pkg.cover_image || '',
+          cover_image: pkg.cover_image || DEFAULT_PACKAGE_COVER,
+          gallery: Array.isArray(pkg.gallery) && pkg.gallery.length ? pkg.gallery : [pkg.cover_image || DEFAULT_PACKAGE_COVER],
           features_ar: (pkg.features_ar || []).join('\n'),
           features_en: (pkg.features_en || []).join('\n'),
           status: pkg.status || 'draft',
@@ -165,10 +171,16 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
           is_best_value: Boolean(pkg.is_best_value),
           sort_order: String(pkg.sort_order ?? 0),
           services: (pkg.services || []).map(
-            (l: { service: { id: string }; role: string; custom_price_omr: string | null }) => ({
+            (l: {
+              service: { id: string }
+              role: string
+              custom_price_omr: string | null
+              visible?: boolean
+            }) => ({
               service_id: l.service.id,
               role: l.role as ServiceLink['role'],
               custom_price_omr: l.custom_price_omr != null ? String(l.custom_price_omr) : '',
+              visible: l.visible !== false,
             }),
           ),
         })
@@ -207,7 +219,8 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
       max_guests: max,
       visits_per_week: typical,
       hours_per_visit: Number(form.hours_per_visit) || 4,
-      cover_image: form.cover_image,
+      cover_image: form.cover_image || DEFAULT_PACKAGE_COVER,
+      gallery: form.gallery,
       features_ar: form.features_ar
         .split('\n')
         .map((s) => s.trim())
@@ -226,6 +239,7 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
         service_id: s.service_id,
         role: s.role,
         custom_price_omr: s.custom_price_omr === '' ? null : s.custom_price_omr,
+        visible: s.visible !== false,
       })),
     }
   }, [form])
@@ -290,11 +304,19 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
     }))
   }
 
-  const addService = (serviceId: string) => {
+  const addService = (serviceId: string, role: ServiceLink['role'] = 'included') => {
     if (form.services.some((s) => s.service_id === serviceId)) return
     setForm((f) => ({
       ...f,
-      services: [...f.services, { service_id: serviceId, role: 'included', custom_price_omr: '' }],
+      services: [
+        ...f.services,
+        {
+          service_id: serviceId,
+          role,
+          custom_price_omr: '',
+          visible: role === 'included',
+        },
+      ],
     }))
   }
 
@@ -642,16 +664,13 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
             supplierServices.map((s) => {
               const added = form.services.some((l) => l.service_id === s.id)
               return (
-                <button
+                <div
                   key={s.id}
-                  type="button"
-                  disabled={added}
-                  onClick={() => addService(s.id)}
                   className={cn(
                     'flex items-center gap-3 rounded-xl p-2.5 text-start ring-1 transition',
                     added
                       ? 'bg-emerald-50 ring-emerald-200 opacity-70'
-                      : 'bg-background ring-foreground/10 hover:ring-brand-palm/40',
+                      : 'bg-background ring-foreground/10',
                   )}
                 >
                   <span className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-[var(--paper-deep)]">
@@ -676,10 +695,29 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
                         : ''}
                     </span>
                   </span>
-                  <span className="shrink-0 text-[11px] font-semibold text-brand-palm">
-                    {added ? tx('مضافة', 'Added') : tx('إضافة', 'Add')}
-                  </span>
-                </button>
+                  {added ? (
+                    <span className="shrink-0 text-[11px] font-semibold text-brand-palm">
+                      {tx('مضافة', 'Added')}
+                    </span>
+                  ) : (
+                    <span className="flex shrink-0 flex-col gap-1">
+                      <button
+                        type="button"
+                        className="min-h-8 rounded-lg px-2 text-[11px] font-semibold text-brand-palm ring-1 ring-brand-palm/25"
+                        onClick={() => addService(s.id, 'included')}
+                      >
+                        {tx('مشمول', 'Included')}
+                      </button>
+                      <button
+                        type="button"
+                        className="min-h-8 rounded-lg px-2 text-[11px] font-semibold text-foreground ring-1 ring-foreground/15"
+                        onClick={() => addService(s.id, 'addon')}
+                      >
+                        {tx('كإضافة', 'As extra')}
+                      </button>
+                    </span>
+                  )}
+                </div>
               )
             })
           )}
@@ -713,7 +751,14 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
                     ) : null}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-ar font-medium">{svc?.name_ar || link.service_id}</p>
+                    <p className="font-ar font-medium">
+                      {svc?.name_ar || link.service_id}
+                      {link.role !== 'included' && !link.visible ? (
+                        <span className="ms-2 text-xs font-normal text-muted-foreground">
+                          {tx('مخفية', 'Hidden')}
+                        </span>
+                      ) : null}
+                    </p>
                     <p className="font-en text-xs text-muted-foreground">
                       {svc?.name_en} ·{' '}
                       <span className="ltr-data">
@@ -734,7 +779,15 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
                         const role = e.target.value as ServiceLink['role']
                         setForm((f) => ({
                           ...f,
-                          services: f.services.map((s, i) => (i === idx ? { ...s, role } : s)),
+                          services: f.services.map((s, i) =>
+                            i === idx
+                              ? {
+                                  ...s,
+                                  role,
+                                  visible: role === 'included' ? true : s.role === 'included' ? false : s.visible,
+                                }
+                              : s,
+                          ),
                         }))
                       }}
                     >
@@ -757,17 +810,36 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
                       }
                     />
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="self-end text-rose-700 sm:self-auto"
-                    onClick={() =>
-                      setForm((f) => ({ ...f, services: f.services.filter((_, i) => i !== idx) }))
-                    }
-                  >
-                    {tx('إزالة', 'Remove')}
-                  </Button>
+                  <div className="flex items-center gap-1 self-end sm:self-auto">
+                    {link.role !== 'included' ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setForm((f) => ({
+                            ...f,
+                            services: f.services.map((s, i) =>
+                              i === idx ? { ...s, visible: !s.visible } : s,
+                            ),
+                          }))
+                        }
+                      >
+                        {link.visible ? tx('إخفاء', 'Hide') : tx('إظهار', 'Show')}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-rose-700"
+                      onClick={() =>
+                        setForm((f) => ({ ...f, services: f.services.filter((_, i) => i !== idx) }))
+                      }
+                    >
+                      {tx('حذف', 'Delete')}
+                    </Button>
+                  </div>
                 </div>
               )
             })
@@ -801,7 +873,29 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
               kind="package_cover"
               label={tx('صورة الغلاف', 'Cover image')}
               value={form.cover_image}
-              onChange={(url) => setForm({ ...form, cover_image: url || '/images/brand/brand-table.webp' })}
+              onChange={(url) => setForm({ ...form, cover_image: url || DEFAULT_PACKAGE_COVER })}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10"
+                onClick={() => setForm({ ...form, cover_image: DEFAULT_PACKAGE_COVER })}
+              >
+                {tx('استخدام الصورة الأساسية', 'Use the default image')}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                {tx(
+                  'الصورة الأساسية تظهر لكل الباقات حتى تستبدلها بصورة مرفوعة من هنا.',
+                  'The default image is used until you replace it with an uploaded photo.',
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="@2xl:col-span-2">
+            <PackageGalleryField
+              value={form.gallery}
+              onChange={(gallery) => setForm({ ...form, gallery })}
             />
           </div>
         </div>

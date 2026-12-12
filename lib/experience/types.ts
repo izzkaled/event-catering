@@ -89,6 +89,7 @@ export type ExperiencePackage = Omit<
   features_ar: string[]
   features_en: string[]
   included_service_ids: string[]
+  addon_service_ids?: string[]
   recommended_service_ids: string[]
   cover_image: string
   gallery: string[]
@@ -97,6 +98,7 @@ export type ExperiencePackage = Omit<
   badge_en?: string
   base_price: number
   /** Public brand mark for the package supplier (logo only). */
+  supplier_slug?: string | null
   supplier_logo_url?: string | null
   supplier_name_ar?: string | null
   supplier_name_en?: string | null

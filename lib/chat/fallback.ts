@@ -14,6 +14,33 @@ function md(label: string, href: string) {
   return `[${label}](${href})`
 }
 
+function guestCount(q: string) {
+  const match = q.match(/(\d{1,3})\s*(ضيف|ضيوف|شخص|أشخاص|guest|guests|people)?/)
+  if (!match) return null
+  const n = Number(match[1])
+  return n >= 5 && n <= 500 ? n : null
+}
+
+function matchesQuery(pkg: ChatSiteContext['packages'][number], q: string) {
+  const hay = `${pkg.name_ar} ${pkg.name_en} ${pkg.supplier_ar} ${pkg.supplier_en} ${pkg.category} ${pkg.summary_ar} ${pkg.summary_en}`.toLowerCase()
+  const tokens = q.split(/\s+/).filter((token) => token.length >= 3)
+  return tokens.some((token) => hay.includes(token))
+}
+
+function pickPackages(q: string, ctx: ChatSiteContext) {
+  const guests = guestCount(q)
+  let list = [...ctx.packages]
+  const named = list.filter((pkg) => matchesQuery(pkg, q))
+  if (named.length) list = named
+  if (guests) {
+    const fit = list.filter((pkg) => pkg.min_guests <= guests && pkg.max_guests >= guests)
+    if (fit.length) list = fit
+  }
+  return list
+    .sort((a, b) => Number(b.popular) - Number(a.popular) || Number(a.price_omr) - Number(b.price_omr))
+    .slice(0, 4)
+}
+
 /** Lightweight answers when Gemini is unavailable — still uses live package data + links. */
 export function fallbackChatReply(
   message: string,
@@ -26,74 +53,87 @@ export function fallbackChatReply(
   const hi = greet(customerName, ar)
 
   const wantsPackages =
-    /باق|سعر|اسعار|أسعار|package|price|cost|كم|عرض|ضياف|cater/.test(q) &&
+    /باق|سعر|اسعار|أسعار|package|price|cost|كم|عرض|ضياف|cater|ضيف|ضيوف|guest|شركة|ديم|جوهرة|بوفيه/.test(q) &&
     !/طلباتي|subscriptions|my request|my order/.test(q)
   const wantsMySubs = /اشتراكاتي|subscriptions|طلباتي|my order|my request|حسابي|profile|بروفايل/.test(q)
   const wantsAreas = /منطق|مساح|أين|اين|area|muscat|مسقط|تغط|خدم/.test(q)
-  const wantsBook = /حجز|احجز|book|ابدأ|ابدا|order|طلب|اطلب|صمّم|صمم|تجرب/.test(q)
+  const wantsBook = /حجز|احجز|book|ابدأ|ابدا|order|طلب|اطلب|صمّم|صمم|تجرب|كيف/.test(q)
   const wantsPay = /دفع|بطاقة|تحويل|pay|card|bank|ابل|apple/.test(q)
-  const wantsWhatsapp = /واتس|whatsapp|تواصل|كلم|اتصل/.test(q)
+  const wantsWhatsapp = /واتس|whatsapp|تواصل|كلم|اتصل|انستا|instagram/.test(q)
   const wantsLogin = /دخول|login|تسجيل|otp|رمز/.test(q)
 
   if (wantsMySubs) {
     return ar
-      ? `${hi}\nتلاقي طلباتك هنا:\n${md('طلباتي', ctx.subscriptions_url)}\n\nأو ملفك الشخصي:\n${md('حسابي', ctx.profile_url)}`
-      : `${hi}\nFind your requests here:\n${md('My requests', ctx.subscriptions_url)}\n\nOr your profile:\n${md('My profile', ctx.profile_url)}`
+      ? `${hi}\nطلباتك موجودة في صفحة طلباتي، ويمكنك متابعتها بعد تسجيل الدخول.\n${md('طلباتي', ctx.subscriptions_url)}\n${md('حسابي', ctx.profile_url)}`
+      : `${hi}\nYour requests are on the requests page after you sign in.\n${md('My requests', ctx.subscriptions_url)}\n${md('My profile', ctx.profile_url)}`
   }
 
   if (wantsLogin) {
     return ar
-      ? `${hi}، سجّل الدخول من هنا:\n${md('تسجيل الدخول', ctx.login_url)}\n\nالدخول بـ Google أو البريد ورمز OTP — بدون كلمة مرور.`
-      : `${hi} — sign in here:\n${md('Log in', ctx.login_url)}\n\nUse Google or email OTP — no password.`
+      ? `${hi}\nالدخول يتم عبر Google أو البريد ورمز التحقق، بدون كلمة مرور.\n${md('تسجيل الدخول', ctx.login_url)}`
+      : `${hi}\nSign in with Google or email and a verification code. No password is needed.\n${md('Log in', ctx.login_url)}`
   }
 
   if (wantsWhatsapp) {
     return ar
-      ? `${hi}\nتواصل واتساب:\n${md('واتساب إيفنت كاترينج', ctx.whatsapp_url)}\n\nأو استكشف الباقات:\n${md('الباقات', ctx.packages_url)}`
-      : `${hi}\nWhatsApp us:\n${md('Event Catering WhatsApp', ctx.whatsapp_url)}\n\nOr explore packages:\n${md('Packages', ctx.packages_url)}`
+      ? `${hi}\nيمكنك مراسلتنا مباشرة على واتساب، أو متابعة اختيار الباقة من الموقع.\n${md('واتساب إيفنت كاترينج', ctx.whatsapp_url)}\n${md('الباقات', ctx.packages_url)}`
+      : `${hi}\nYou can message us on WhatsApp, or continue choosing a package on the site.\n${md('Event Catering WhatsApp', ctx.whatsapp_url)}\n${md('Packages', ctx.packages_url)}`
   }
 
   if (wantsAreas) {
-    const areas = ar ? ctx.areas_ar.join(' · ') : ctx.areas_en.join(' · ')
+    const areas = ar ? ctx.areas_ar.join('، ') : ctx.areas_en.join(', ')
     return ar
-      ? `${hi}، نخدم مسقط وضواحيها:\n${areas}\n\n${md('عرض الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)}`
-      : `${hi} — we serve Muscat:\n${areas}\n\n${md('View packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)}`
+      ? `${hi}\nنغطي مسقط والمناطق التالية:\n${areas}\nإذا كانت مناسبتك خارج هذه القائمة، راسلنا على واتساب للتأكيد.\n${md('عرض الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)}`
+      : `${hi}\nWe cover Muscat and these areas:\n${areas}\nIf your venue is outside this list, message us on WhatsApp to confirm.\n${md('View packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)}`
   }
 
   if (wantsPay) {
     return ar
-      ? `${hi}، الدفع غالباً بعد تأكيد العرض: بطاقة / Apple Pay عبر Paymob، أو تحويل بنكي.\n${md('استكشف الباقات', ctx.packages_url)}`
-      : `${hi} — payment is often after quote confirmation: card / Apple Pay (Paymob) or bank transfer.\n${md('Explore packages', ctx.packages_url)}`
+      ? `${hi}\nالدفع يكون بعد تأكيد العرض: بطاقة أو Apple Pay، أو تحويل بنكي. لا ترسل بيانات البطاقة في المحادثة.\n${md('استكشف الباقات', ctx.packages_url)}`
+      : `${hi}\nPayment happens after the quote is confirmed: card, Apple Pay, or bank transfer. Do not send card details in chat.\n${md('Explore packages', ctx.packages_url)}`
+  }
+
+  if (wantsBook && /كيف|how/.test(q)) {
+    return ar
+      ? `${hi}\nالطلب يتم بهدوء على أربع خطوات: اختر الشركة، ثم الباقة، راجع التفاصيل، ثم خصّص الموعد والموقع وأرسل الطلب.\n${md('ابدأ من الشركات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)}`
+      : `${hi}\nOrdering takes four steps: choose a company, choose a package, review the details, then customize the date and location and send the request.\n${md('Start with companies', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)}`
   }
 
   if (wantsBook || wantsPackages) {
     if (!ctx.packages.length) {
       return ar
-        ? `${hi}، الباقات تُحدَّث الآن. ${md('تواصل واتساب', ctx.whatsapp_url)}`
-        : `${hi} — packages updating. ${md('WhatsApp us', ctx.whatsapp_url)}`
+        ? `${hi}\nالباقات تُحدَّث الآن. يمكنني مساعدتك عبر واتساب حتى تظهر القائمة.\n${md('تواصل واتساب', ctx.whatsapp_url)}`
+        : `${hi}\nPackages are being updated. WhatsApp us and we will help until the list is ready.\n${md('WhatsApp us', ctx.whatsapp_url)}`
     }
 
-    const top = [...ctx.packages]
-      .sort((a, b) => Number(a.price_omr) - Number(b.price_omr))
-      .slice(0, 5)
-
+    const top = pickPackages(q, ctx)
+    const guests = guestCount(q)
     const list = top
       .map((p) => {
         const name = ar ? p.name_ar : p.name_en
-        const pop = p.popular ? ' ★' : ''
+        const company = ar ? p.supplier_ar : p.supplier_en
+        const pop = p.popular ? (ar ? ' · الأكثر اختيارًا' : ' · popular') : ''
         const label = ar ? 'خصص هذه التجربة' : 'Customize this experience'
         return ar
-          ? `• ${name}${pop} — يبدأ من ${p.price_omr} ر.ع\n  ${md(label, p.customize_url)}`
-          : `• ${name}${pop} — from ${p.price_omr} OMR\n  ${md(label, p.customize_url)}`
+          ? `• ${name}${pop}\n  ${company} · ${p.min_guests}–${p.max_guests} ضيف · يبدأ من ${p.price_omr} ر.ع\n  ${md(label, p.customize_url)}`
+          : `• ${name}${pop}\n  ${company} · ${p.min_guests}–${p.max_guests} guests · from ${p.price_omr} OMR\n  ${md(label, p.customize_url)}`
       })
       .join('\n\n')
 
+    const intro = ar
+      ? guests
+        ? `${hi}\nهذه أنسب الباقات لحوالي ${guests} ضيف. الأسعار تبدأ من المبلغ المذكور وتتغير حسب العدد والإضافات.`
+        : `${hi}\nهذه باقات مناسبة للبدء. الأسعار تبدأ من المبلغ المذكور، ويمكنك تخصيص كل باقة حسب مناسبتك.`
+      : guests
+        ? `${hi}\nThese packages fit about ${guests} guests. Prices start from the amount shown and change with guest count and extras.`
+        : `${hi}\nThese packages are a good place to start. Prices start from the amount shown, and each package can be customized.`
+
     return ar
-      ? `${hi}، هذه باقات مناسبة:\n\n${list}\n\n${md('كل الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)}`
-      : `${hi} — packages that fit:\n\n${list}\n\n${md('All packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)}`
+      ? `${intro}\n\n${list}\n\n${md('كل الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)}`
+      : `${intro}\n\n${list}\n\n${md('All packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)}`
   }
 
   return ar
-    ? `${hi} في إيفنت كاترينج\nأقدر أساعدك بالباقات، المناطق، أو تصميم تجربتك.\n\n${md('الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)} · ${md('طلباتي', ctx.subscriptions_url)}`
-    : `${hi} to Event Catering\nI can help with packages, areas, or designing your experience.\n\n${md('Packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)} · ${md('My requests', ctx.subscriptions_url)}`
+    ? `${hi}\nأقدر أساعدك باختيار الباقة، مقارنة الشركات، معرفة المناطق، أو متابعة طلبك.\nأخبرني بنوع المناسبة وعدد الضيوف إن أحببت.\n\n${md('الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)} · ${md('طلباتي', ctx.subscriptions_url)}`
+    : `${hi}\nI can help you choose a package, compare companies, check service areas, or follow a request.\nTell me the occasion and guest count if you like.\n\n${md('Packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)} · ${md('My requests', ctx.subscriptions_url)}`
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { MagicWand, User } from '@phosphor-icons/react'
+import { ChatCircle, MagicWand, User } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { BrandLogo } from '@/components/brand-logo'
 import { HeaderBrandMotion } from '@/components/header-brand-motion'
@@ -76,8 +76,8 @@ export function SiteHeader() {
             'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
             'transition-[height,background-color,border-color,box-shadow] duration-300 ease-out',
             scrolled
-              ? 'h-14 border-[var(--line)] bg-white/75 shadow-[0_8px_30px_-20px_rgba(31,26,23,0.45)]'
-              : 'h-14 border-transparent bg-transparent sm:h-16 sm:border-[var(--line)]/70 sm:bg-white/45 sm:shadow-[0_12px_40px_-28px_rgba(31,26,23,0.35)]',
+              ? 'min-h-14 border-[var(--line)] bg-white/75 py-1 shadow-[0_8px_30px_-20px_rgba(31,26,23,0.45)]'
+              : 'min-h-14 border-transparent bg-transparent py-1 sm:min-h-16 sm:border-[var(--line)]/70 sm:bg-white/45 sm:shadow-[0_12px_40px_-28px_rgba(31,26,23,0.35)]',
           )}
         >
           <span
@@ -127,8 +127,21 @@ export function SiteHeader() {
             </div>
           </nav>
 
-          <div className="relative z-10 flex shrink-0 items-center justify-end gap-2 justify-self-end">
-            <LanguageSwitcher />
+          <div className="relative z-10 flex min-w-0 flex-wrap items-center justify-end gap-2 justify-self-end">
+            <LanguageSwitcher className="shrink-0" />
+            <Button
+              render={<Link href="/assistant" />}
+              nativeButton={false}
+              variant="outline"
+              size="sm"
+              className={cn(
+                'border-[var(--line)] bg-white/80',
+                pathname?.startsWith('/assistant') && 'bg-[var(--paper-deep)] text-brand-palm',
+              )}
+            >
+              <ChatCircle weight="duotone" className="size-4 shrink-0" />
+              <span className="whitespace-nowrap">{lang === 'ar' ? 'مساعد إيفنت' : 'Event helper'}</span>
+            </Button>
 
             <div className="flex items-center gap-2">
               {loggedIn ? (

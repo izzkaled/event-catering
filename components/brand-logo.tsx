@@ -44,8 +44,8 @@ export function BrandLogo({
           alt="Event Catering"
           width={w}
           height={h}
-          className={cn('h-auto w-auto object-contain', imageClassName)}
-          style={{ height: h, width: 'auto' }}
+          className={cn('object-contain', imageClassName)}
+          style={{ width: 'auto', height: 'auto', maxHeight: h, maxWidth: '100%' }}
           priority
         />
         {subtitle && (

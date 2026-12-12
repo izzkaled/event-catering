@@ -1,6 +1,7 @@
-import { redirect } from 'next/navigation'
+import { SiteSettingsPanel } from '@/components/admin/site-settings-panel'
 
-/** Stub — settings not shipped yet. */
+export const dynamic = 'force-dynamic'
+
 export default function AdminSettingsPage() {
-  redirect('/admin')
+  return <SiteSettingsPanel />
 }

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { ExperienceBuilder } from '@/components/experience/experience-builder'
-import { resolveServicesCatalog } from '@/lib/experience/service-catalog'
+import { resolveServicesForPackage } from '@/lib/experience/service-catalog'
 import { getActiveServices, getExperiencePackageBySlug, incrementPackageStat } from '@/lib/packages/queries'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +22,7 @@ async function BuilderInner({ searchParams }: Props) {
     void incrementPackageStat(pkg.id, 'customizations_count')
   }
   const dbServices = await getActiveServices()
-  const services = resolveServicesCatalog(dbServices)
+  const services = resolveServicesForPackage(dbServices, pkg)
   return (
     <ExperienceBuilder pkg={pkg} services={services} initialDraftId={sp.experience || null} />
   )

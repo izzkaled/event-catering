@@ -17,7 +17,7 @@ export function JsonLdPackage({ pkg }: { pkg: PackageOfferInput }) {
     ? pkg.cover_image.startsWith('http')
       ? pkg.cover_image
       : `${SITE_URL}${pkg.cover_image.startsWith('/') ? '' : '/'}${pkg.cover_image}`
-    : `${SITE_URL}/images/brand/brand-table.webp`
+    : `${SITE_URL}/images/brand/package-cover.webp`
 
   const data = {
     '@context': 'https://schema.org',

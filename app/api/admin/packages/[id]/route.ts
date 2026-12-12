@@ -141,6 +141,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           service_id: link.service_id,
           role,
           included: role === 'included',
+          visible: link.visible !== false,
           quantity: Number(link.quantity || 1),
           custom_price_omr: link.custom_price_omr != null ? Number(link.custom_price_omr).toFixed(2) : null,
           sort_order: i,

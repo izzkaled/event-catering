@@ -7,7 +7,7 @@ import { Cormorant_Garamond } from 'next/font/google'
 import { cn } from '@/lib/utils'
 import { useLanguage } from '@/components/language-provider'
 
-const DURATION_MS = 2400
+const DURATION_MS = 1400
 const SESSION_KEY = 'ec-splash-seen'
 
 const display = Cormorant_Garamond({

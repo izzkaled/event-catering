@@ -1,46 +1,40 @@
 import type { Metadata } from 'next'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
-import { PackagesCatalog } from '@/components/packages/packages-catalog'
-import {
-  getActiveCategoriesCached,
-  getPublishedPackagesCached,
-} from '@/lib/cache/storefront'
+import { SuppliersCatalog } from '@/components/packages/suppliers-catalog'
+import { getStorefrontSuppliersCached } from '@/lib/cache/storefront'
 import { SITE_URL } from '@/lib/seo'
 
 export const dynamic = 'force-static'
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: 'باقات كاترينج وضيافة عُمان | حكومي وشركات ومناسبات',
+  title: 'شركات الضيافة والكاترينج في عُمان | اختر ثم تصفّح الباقات',
   description:
-    'تصفّح باقات الكاترينج والضيافة في عُمان للجهات والشركات والمناسبات. خصّص حسب احتياجك وأرسل الطلب أونلاين.',
+    'اختر شركة الضيافة المشاركة أولاً، ثم تصفّح باقاتها للكاترينج والاجتماعات والمناسبات في عُمان.',
   keywords: [
-    'باقات كاترينج عمان',
-    'باقات ضيافة مسقط',
-    'ضيافة حكومية',
+    'شركات كاترينج عمان',
+    'موردو ضيافة مسقط',
+    'باقات ضيافة',
     'ضيافة شركات',
-    'catering packages Oman',
+    'catering companies Oman',
   ],
   alternates: { canonical: `${SITE_URL}/packages` },
   openGraph: {
-    title: 'باقات كاترينج وضيافة عُمان | حكومي وشركات ومناسبات',
-    description: 'باقات كاترينج وضيافة في عُمان — تخصيص وطلب أونلاين.',
+    title: 'شركات الضيافة والكاترينج في عُمان',
+    description: 'اختر الشركة أولاً ثم استعرض باقاتها.',
     url: `${SITE_URL}/packages`,
   },
 }
 
 export default async function PackagesPage() {
-  const [packages, categories] = await Promise.all([
-    getPublishedPackagesCached(),
-    getActiveCategoriesCached(),
-  ])
+  const suppliers = await getStorefrontSuppliersCached()
 
   return (
     <div className="page-shell flex min-h-screen flex-col">
       <SiteHeader />
       <main className="min-w-0 flex-1 overflow-x-clip">
-        <PackagesCatalog packages={packages} categories={categories} />
+        <SuppliersCatalog suppliers={suppliers} />
       </main>
       <SiteFooter />
     </div>

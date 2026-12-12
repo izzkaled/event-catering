@@ -149,6 +149,8 @@ export const packageServices = pgTable('package_services', {
   /** included | optional | addon | recommended */
   role: text('role').default('included').notNull(),
   included: boolean('included').default(true).notNull(),
+  /** When false, an add-on stays saved but is hidden from the storefront. */
+  visible: boolean('visible').default(true).notNull(),
   quantity: integer('quantity').default(1).notNull(),
   custom_price_omr: decimal('custom_price_omr', { precision: 10, scale: 2 }),
   sort_order: integer('sort_order').default(0).notNull(),

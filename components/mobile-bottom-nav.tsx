@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { House, Stack, UserCircle } from '@phosphor-icons/react'
+import { ChatCircle, House, Stack, UserCircle } from '@phosphor-icons/react'
 import { useLanguage } from '@/components/language-provider'
 import { cn } from '@/lib/utils'
 
@@ -141,12 +141,12 @@ export function MobileBottomNav() {
           className={cn(
             'pointer-events-auto mx-auto w-full max-w-md',
             'rounded-full border border-white/55',
-            'bg-white/40 shadow-[0_12px_40px_-14px_rgba(31,26,23,0.38),0_2px_10px_-4px_rgba(31,26,23,0.12)]',
+            'bg-white/90 shadow-[0_12px_40px_-14px_rgba(31,26,23,0.38),0_2px_10px_-4px_rgba(31,26,23,0.12)]',
             'backdrop-blur-2xl backdrop-saturate-150',
             'ring-1 ring-black/[0.04]',
           )}
         >
-          <ul className="grid h-[3.45rem] grid-cols-3 gap-0.5 p-1">
+          <ul className="grid h-[3.45rem] grid-cols-4 gap-0.5 p-1">
             {items.map((item) => {
               const Icon = item.icon
               return (
@@ -190,6 +190,35 @@ export function MobileBottomNav() {
                 </li>
               )
             })}
+            <li className="min-w-0">
+              <Link
+                href="/assistant"
+                className={cn(
+                  'relative flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94]',
+                  pathname?.startsWith('/assistant')
+                    ? 'text-brand-palm'
+                    : 'text-brand-palm/55 hover:text-brand-palm/80',
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute inset-0 rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                    pathname?.startsWith('/assistant')
+                      ? 'scale-100 bg-brand-palm/[0.09] opacity-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]'
+                      : 'scale-90 bg-transparent opacity-0',
+                  )}
+                />
+                <ChatCircle
+                  weight={pathname?.startsWith('/assistant') ? 'fill' : 'bold'}
+                  className="relative size-[1.35rem] shrink-0"
+                  aria-hidden
+                />
+                <span className="relative w-full truncate text-center text-[10.5px] font-semibold leading-none tracking-wide">
+                  {lang === 'ar' ? 'المساعد' : 'Helper'}
+                </span>
+              </Link>
+            </li>
           </ul>
         </nav>
       </div>

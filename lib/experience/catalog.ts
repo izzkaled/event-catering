@@ -192,7 +192,7 @@ export const CATALOG_SERVICES: CatalogService[] = [
   },
 ]
 
-const COVER = '/images/brand/brand-table.webp'
+const COVER = '/images/brand/package-cover.webp'
 const UNIFORM = '/images/brand/brand-uniform.webp'
 
 /** Enrichment keyed by English package name (normalized). */

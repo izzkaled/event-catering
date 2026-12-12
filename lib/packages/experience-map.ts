@@ -7,6 +7,7 @@ export type PackageServiceLink = {
   id: string
   role: string
   included: boolean
+  visible?: boolean
   quantity: number
   custom_price_omr: string | null
   sort_order: number
@@ -31,6 +32,13 @@ export function toExperiencePackage(
   const included = services.filter((s) => s.role === 'included' || s.included)
   const recommended = services.filter((s) => s.role === 'recommended')
   const optional = services.filter((s) => s.role === 'optional' || s.role === 'addon')
+  const extras = services.filter(
+    (s) =>
+      s.role !== 'included' &&
+      !s.included &&
+      s.visible === true &&
+      !included.some((item) => item.service.slug === s.service.slug),
+  )
 
   const minGuests = pkg.min_guests ?? base.min_guests
   const maxGuests = pkg.max_guests ?? base.max_guests
@@ -61,6 +69,7 @@ export function toExperiencePackage(
     included_service_ids: included.length
       ? included.map((s) => s.service.slug)
       : base.included_service_ids,
+    addon_service_ids: extras.map((s) => s.service.slug),
     recommended_service_ids: recommended.length
       ? recommended.map((s) => s.service.slug)
       : optional
@@ -68,7 +77,7 @@ export function toExperiencePackage(
           .map((s) => s.service.slug)
           .concat(base.recommended_service_ids)
           .slice(0, 4),
-    cover_image: pkg.cover_image || base.cover_image,
+    cover_image: pkg.cover_image || base.cover_image || '/images/brand/package-cover.webp',
     gallery: pkg.gallery?.length ? pkg.gallery : base.gallery,
     is_recommended: Boolean(pkg.is_recommended || pkg.is_popular || base.is_recommended),
     badge_ar: pkg.is_popular
@@ -90,6 +99,7 @@ export function toExperiencePackage(
             ? 'New'
             : base.badge_en,
     base_price: Number.parseFloat(String(pkg.price_omr)) || 0,
+    supplier_slug: pkg.supplier_slug ?? null,
     supplier_logo_url: pkg.supplier_logo_url ?? null,
     supplier_name_ar: pkg.supplier_name_ar ?? null,
     supplier_name_en: pkg.supplier_name_en ?? null,

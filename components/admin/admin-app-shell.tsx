@@ -19,6 +19,7 @@ import {
   ConciergeBell,
   Building2,
   ClipboardPenLine,
+  Settings,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BrandLogo } from '@/components/brand-logo'
@@ -41,6 +42,7 @@ const nav = [
   { href: '/admin/package-categories', key: 'admin.nav.categories' as const, icon: FolderTree },
   { href: '/admin/services', key: 'admin.nav.services' as const, icon: ConciergeBell },
   { href: '/admin/schedule', key: 'admin.nav.schedule' as const, icon: CalendarDays },
+  { href: '/admin/settings', key: 'admin.nav.settings' as const, icon: Settings },
 ]
 
 function isActive(pathname: string, href: string) {

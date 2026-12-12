@@ -50,6 +50,7 @@ export function calculateExperiencePrice(input: {
 
   for (const id of selectedServiceIds) {
     if (pkg.included_service_ids.includes(id)) continue
+    if (!(pkg.addon_service_ids || []).includes(id)) continue
     const service = resolve(id)
     if (!service) continue
     const line = serviceLineTotal(service, guests)

@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { CheckCircle2, Mail, ShieldCheck, Sparkles } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
@@ -141,13 +141,13 @@ export function AuthEmailForm({ mode = 'login', adminOnly = false }: AuthEmailFo
   const formCard = (
     <Card className="border-border/80 shadow-xl shadow-primary/5">
       <CardHeader className="space-y-1 pb-4">
-        <CardTitle className="text-2xl font-extrabold tracking-tight">
+        <h1 className="font-heading text-2xl font-extrabold tracking-tight">
           {adminOnly
             ? t('تسجيل دخول لوحة الإدارة', 'Admin login')
             : mode === 'signup'
               ? t('إنشاء حساب', 'Create account')
               : t('تسجيل الدخول', 'Login')}
-        </CardTitle>
+        </h1>
         <CardDescription className="text-base">
           {adminOnly
             ? t('سجّل الدخول بـ Google أو البريد ورمز OTP', 'Sign in with Google or email OTP')

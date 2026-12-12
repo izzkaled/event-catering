@@ -6,7 +6,6 @@ import { IntroSection } from '@/components/home/intro-section'
 import { OccasionsSection } from '@/components/home/occasions-section'
 import { HowItWorks } from '@/components/home/how-it-works'
 import { ValueTrustStrip } from '@/components/home/value-trust-strip'
-import { HomeChatbot } from '@/components/home/home-chatbot'
 import { JsonLdBusiness } from '@/components/seo/json-ld-business'
 import { SEO_DESCRIPTION, SEO_TITLE_DEFAULT, SITE_URL } from '@/lib/seo'
 
@@ -38,7 +37,6 @@ export default function HomePage() {
         <ValueTrustStrip />
       </main>
       <SiteFooter />
-      <HomeChatbot />
     </div>
   )
 }

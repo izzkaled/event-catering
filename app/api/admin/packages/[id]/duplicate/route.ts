@@ -62,6 +62,7 @@ export async function POST(_request: Request, context: RouteContext) {
         service_id: link.service.id,
         role: link.role,
         included: link.included,
+        visible: link.visible,
         quantity: link.quantity,
         custom_price_omr: link.custom_price_omr,
         sort_order: link.sort_order,

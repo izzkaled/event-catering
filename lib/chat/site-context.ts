@@ -20,6 +20,14 @@ export type ChatSiteContext = {
     popular: boolean
     package_url: string
     customize_url: string
+    min_guests: number
+    max_guests: number
+    supplier_ar: string
+    supplier_en: string
+    supplier_slug: string | null
+    category: string
+    summary_ar: string
+    summary_en: string
   }>
   areas_ar: readonly string[]
   areas_en: readonly string[]
@@ -62,6 +70,14 @@ export async function buildChatSiteContext(): Promise<ChatSiteContext> {
         popular: Boolean(p.is_popular || p.is_featured),
         package_url: `/packages/${exp.slug}`,
         customize_url: `/experience?package=${exp.slug}`,
+        min_guests: exp.min_guests,
+        max_guests: exp.max_guests,
+        supplier_ar: p.supplier_name_ar || 'إيفنت كاترينج',
+        supplier_en: p.supplier_name_en || 'Event Catering',
+        supplier_slug: p.supplier_slug || null,
+        category: exp.category || '',
+        summary_ar: (p.short_description_ar || p.description_ar || '').slice(0, 160),
+        summary_en: (p.short_description_en || p.description_en || '').slice(0, 160),
       }
     }),
     areas_ar: MUSCAT_AREAS,
@@ -84,7 +100,7 @@ export async function buildChatSiteContext(): Promise<ChatSiteContext> {
 export function formatContextForPrompt(ctx: ChatSiteContext): string {
   const lines = ctx.packages.map((p) => {
     const flag = p.popular ? ' [popular]' : ''
-    return `- id:${p.id} | slug:${p.slug} | ${p.name_ar} / ${p.name_en}${flag} | capacity ${p.visits_per_week} | ${p.price_omr} OMR | PACKAGE_LINK: ${p.package_url} | CUSTOMIZE_LINK: ${p.customize_url}`
+    return `- ${p.name_ar} / ${p.name_en}${flag} | company ${p.supplier_ar} / ${p.supplier_en}${p.supplier_slug ? ` | COMPANY_LINK: /packages/company/${p.supplier_slug}` : ''} | guests ${p.min_guests}-${p.max_guests} | from ${p.price_omr} OMR | category ${p.category || p.section_ar || ''} | ${p.summary_ar} | PACKAGE_LINK: ${p.package_url} | CUSTOMIZE_LINK: ${p.customize_url}`
   })
 
   return [

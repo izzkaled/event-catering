@@ -30,8 +30,8 @@ function defaultEnrichment(pkg: PackageWithSection): PackageEnrichment {
     features_en: ['Welcome drinks', 'Arabic coffee', 'Dates', 'Service staff', 'Setup'],
     included_service_ids: ['arabic-coffee', 'dates', 'tea', 'servers'],
     recommended_service_ids: ['welcome-area', 'water'],
-    cover_image: '/images/brand/brand-table.webp',
-    gallery: ['/images/brand/brand-table.webp', '/images/brand/brand-uniform.webp'],
+    cover_image: '/images/brand/package-cover.webp',
+    gallery: ['/images/brand/package-cover.webp'],
   }
 }
 

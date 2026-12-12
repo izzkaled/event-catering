@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { CalendarPlus, CreditCard, Loader2, MapPin, Package, Send, X } from 'lucide-react'
-import { ChatCircle, X as PhosphorX } from '@phosphor-icons/react'
-import { IconWhatsApp } from '@/components/brand-icons'
+import { X as PhosphorX } from '@phosphor-icons/react'
+import { IconInstagram, IconWhatsApp } from '@/components/brand-icons'
 import { useLanguage } from '@/components/language-provider'
 import { Button } from '@/components/ui/button'
 import { ChatActionChips, ChatMessageContent } from '@/components/home/chat-message-content'
@@ -13,6 +14,9 @@ import { cn } from '@/lib/utils'
 import type { ChatAction } from '@/lib/chat/links'
 
 const WHATSAPP = (process.env.NEXT_PUBLIC_WHATSAPP || '96897021006').replace(/\D/g, '')
+const INSTAGRAM =
+  process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() ||
+  'https://www.instagram.com/eventts.om?dmpr=dXIwM21rdjkwbGNr'
 
 type ChatMsg = { id: string; role: 'user' | 'assistant'; content: string; actions?: ChatAction[] }
 
@@ -67,7 +71,9 @@ function TypingDots() {
 
 export function HomeChatbot() {
   const { lang, dir } = useLanguage()
+  const pathname = usePathname()
   const ar = lang === 'ar'
+  const hidden = Boolean(pathname?.startsWith('/admin') || pathname?.startsWith('/assistant'))
   const [menuOpen, setMenuOpen] = useState(false)
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
@@ -86,11 +92,6 @@ export function HomeChatbot() {
       return
     }
     setMenuOpen((v) => !v)
-  }
-
-  function openChat() {
-    setMenuOpen(false)
-    setOpen(true)
   }
 
   function closeAll() {
@@ -145,8 +146,8 @@ export function HomeChatbot() {
           id: 'welcome',
           role: 'assistant',
           content: ar
-            ? 'أهلاً بك في إيفنت كاترينج\nأقدر أساعدك بالباقات والأسعار والمناطق وطلبات الضيافة خلال ثوانٍ.\nبماذا أبدأ؟'
-            : 'Welcome to Event Catering\nI can help with packages, prices, areas, and hospitality requests in seconds.\nWhere shall we start?',
+            ? 'أهلاً بك في إيفنت كاترينج.\nأخبرني بنوع المناسبة وعدد الضيوف، وسأقترح لك الباقات المناسبة مع الأسعار وروابط الطلب.'
+            : 'Welcome to Event Catering.\nTell me the occasion and guest count, and I will suggest matching packages with prices and request links.',
         },
       ])
     }
@@ -168,8 +169,8 @@ export function HomeChatbot() {
           id: 'welcome',
           role: 'assistant',
           content: ar
-            ? `أهلاً ${customerName}\nفرحانين نساعدك في إيفنت كاترينج — باقات، أسعار، مناطق، وطلبات ضيافة خلال ثوانٍ.\nبماذا أبدأ؟`
-            : `Hi ${customerName}\nHappy to help at Event Catering — packages, prices, areas, and hospitality requests in seconds.\nWhere shall we start?`,
+            ? `أهلاً ${customerName}.\nأخبرني بنوع المناسبة وعدد الضيوف، وسأقترح لك الباقات المناسبة مع الأسعار وروابط الطلب.`
+            : `Hi ${customerName}.\nTell me the occasion and guest count, and I will suggest matching packages with prices and request links.`,
         },
       ]
     })
@@ -250,6 +251,8 @@ export function HomeChatbot() {
     })
   }
 
+  if (hidden) return null
+
   return (
     <>
       {(open || menuOpen) && (
@@ -272,16 +275,16 @@ export function HomeChatbot() {
         aria-hidden={!open}
         aria-label={ar ? 'مساعد إيفنت' : 'Event Helper'}
         className={cn(
-          'fixed z-[46] start-3 sm:start-6',
-          'bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] md:bottom-[5.75rem]',
-          'flex w-[min(20.5rem,calc(100vw-1.5rem))] flex-col overflow-hidden',
+          'fixed z-[46] inset-x-3 md:inset-x-auto md:end-6',
+          'bottom-[calc(5.6rem+env(safe-area-inset-bottom,0px))] md:bottom-auto md:top-[5.75rem]',
+          'flex w-auto flex-col overflow-hidden md:w-[24rem]',
           'rounded-2xl border border-white/45',
           'bg-brand-cream/55 shadow-[0_24px_60px_-18px_rgba(31,26,23,0.4)]',
           'backdrop-blur-2xl backdrop-saturate-150',
           'ring-1 ring-black/5',
           'origin-bottom transition-[opacity,transform,max-height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
           open
-            ? 'pointer-events-auto max-h-[min(28rem,64vh)] translate-y-0 scale-100 opacity-100'
+            ? 'pointer-events-auto max-h-[min(34rem,72vh)] translate-y-0 scale-100 opacity-100'
             : 'pointer-events-none max-h-0 translate-y-4 scale-[0.94] opacity-0',
         )}
       >
@@ -414,12 +417,13 @@ export function HomeChatbot() {
         </div>
       </div>
 
-      {/* Compact glass launcher — expands to WhatsApp + Chat */}
+      {/* Contact launcher — WhatsApp and Instagram only */}
       <div
         className={cn(
-          'fixed z-[45] start-3 sm:start-6',
+          'fixed z-[45] start-3 sm:start-6 md:start-auto md:end-6',
           'bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-6',
           'flex flex-col items-center',
+          open && 'pointer-events-none opacity-0',
         )}
       >
         <div
@@ -459,54 +463,50 @@ export function HomeChatbot() {
               </span>
             </a>
 
-            <button
-              type="button"
-              onClick={openChat}
+            <a
+              href={INSTAGRAM}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMenuOpen(false)}
               className={cn(
                 'group flex flex-col items-center gap-1',
                 menuOpen && !open && 'animate-helper-fab-in [animation-delay:110ms]',
               )}
-              aria-label={ar ? 'محادثة المساعد' : 'Chat with assistant'}
+              aria-label="Instagram"
             >
               <span className="rounded-full border border-white/50 bg-brand-cream/70 px-2 py-0.5 text-[9px] font-bold text-brand-palm shadow-sm backdrop-blur-md">
-                {ar ? 'محادثة' : 'Chat'}
+                Instagram
               </span>
-              <span className="flex size-11 items-center justify-center rounded-full bg-brand-palm/92 text-brand-cream shadow-[0_8px_22px_-6px_rgba(74,35,74,0.5)] ring-1 ring-white/30 backdrop-blur-sm transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-active:scale-95">
-                <ChatCircle weight="fill" className="size-5" />
+              <span className="flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white shadow-[0_8px_22px_-6px_rgba(221,42,123,0.5)] ring-1 ring-white/30 backdrop-blur-sm transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-active:scale-95">
+                <IconInstagram className="size-5" />
               </span>
-            </button>
+            </a>
           </div>
-
-          {!open && !menuOpen && (
-            <span className="pointer-events-none absolute -top-7 rounded-full border border-white/45 bg-white/45 px-2 py-0.5 text-[9px] font-bold text-brand-palm shadow-md backdrop-blur-md transition-opacity duration-300">
-              {ar ? 'مساعد إيفنت' : 'Event Helper'}
-            </span>
-          )}
 
           <button
             type="button"
             onClick={toggleLauncher}
-            aria-expanded={menuOpen || open}
+            aria-expanded={menuOpen}
             aria-label={
-              open || menuOpen
+              menuOpen
                 ? ar
                   ? 'إغلاق'
                   : 'Close'
                 : ar
-                  ? 'فتح مساعد إيفنت'
-                  : 'Open Event helper'
+                  ? 'واتساب وإنستغرام'
+                  : 'WhatsApp and Instagram'
             }
             className={cn(
               'relative flex size-12 items-center justify-center overflow-hidden rounded-full',
               'transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95',
               'shadow-[0_10px_26px_-8px_color-mix(in_srgb,var(--brand-palm)_42%,transparent)]',
               'ring-2 ring-white/55 ring-offset-2 ring-offset-transparent',
-              open || menuOpen
+              menuOpen
                 ? 'bg-brand-palm/90 text-brand-cream backdrop-blur-md ring-brand-palm/25'
                 : 'bg-white/40 backdrop-blur-md',
             )}
           >
-            {open || menuOpen ? (
+            {menuOpen ? (
               <PhosphorX
                 weight="bold"
                 className="size-5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"

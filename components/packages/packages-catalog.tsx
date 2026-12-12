@@ -1,9 +1,17 @@
 'use client'
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import Link from 'next/link'
 import Image from 'next/image'
-import { CaretDown, FunnelSimple, MagnifyingGlass, Users } from '@phosphor-icons/react'
+import Link from 'next/link'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CaretDown,
+  FunnelSimple,
+  MagnifyingGlass,
+  Users,
+} from '@phosphor-icons/react'
+import { FlowSteps } from '@/components/packages/flow-steps'
 import { PackageCard } from '@/components/packages/package-card'
 import { PackageCompare } from '@/components/packages/package-compare'
 import { PackagesIntentPopup } from '@/components/packages/packages-intent-popup'
@@ -111,15 +119,35 @@ function Chip({
   )
 }
 
+export type CatalogCompany = {
+  slug: string
+  name_ar: string
+  name_en: string
+  description_ar?: string | null
+  description_en?: string | null
+  logo_url?: string | null
+  package_count?: number
+}
+
 export function PackagesCatalog({
   packages,
   categories = [],
+  company,
 }: {
   packages: PackageWithSection[]
   categories?: PackageCategory[]
+  /** When set, catalog is scoped to one hospitality company. */
+  company?: CatalogCompany
 }) {
   const { lang } = useLanguage()
   const isAr = lang === 'ar'
+  const companyName = company ? (isAr ? company.name_ar : company.name_en) : null
+  const companyDescription = company
+    ? isAr
+      ? company.description_ar
+      : company.description_en
+    : null
+  const BackArrow = isAr ? ArrowRight : ArrowLeft
   const enriched = useMemo(
     () =>
       packages
@@ -133,33 +161,30 @@ export function PackagesCatalog({
   const [guestBand, setGuestBand] = useState<GuestBand | null>(null)
   const [query, setQuery] = useState('')
   const [popupOpen, setPopupOpen] = useState(false)
-  const [intentConfirmed, setIntentConfirmed] = useState(false)
   const [booted, setBooted] = useState(false)
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [showCompare, setShowCompare] = useState(false)
   const [dynamicCats, setDynamicCats] = useState<PackageCategory[]>(categories)
+  const companyHref = company ? `/packages/company/${company.slug}` : null
 
   useEffect(() => {
     const stored = readStoredIntent()
     if (stored?.confirmed) {
       setMeal(stored.meal)
       setGuestBand(stored.guestBand)
-      setIntentConfirmed(true)
-      setPopupOpen(false)
-    } else {
-      setPopupOpen(true)
     }
+    // Never auto-open popup — avoids hydration mismatch and keeps the flow calm.
+    setPopupOpen(false)
     setBooted(true)
   }, [])
 
   useEffect(() => {
-    if (!booted || !intentConfirmed) return
+    if (!booted) return
     writeStoredIntent({ meal, guestBand, confirmed: true })
-  }, [meal, guestBand, booted, intentConfirmed])
+  }, [meal, guestBand, booted])
 
   const confirmIntent = () => {
     writeStoredIntent({ meal, guestBand, confirmed: true })
-    setIntentConfirmed(true)
     setPopupOpen(false)
   }
 
@@ -167,7 +192,6 @@ export function PackagesCatalog({
     setMeal(null)
     setGuestBand(null)
     writeStoredIntent({ meal: null, guestBand: null, confirmed: true })
-    setIntentConfirmed(true)
     setPopupOpen(false)
   }
 
@@ -186,21 +210,12 @@ export function PackagesCatalog({
     [enriched, filter, guestBand, meal, query],
   )
 
-  const featured =
-    enriched.find((p) => p.is_popular || p.is_recommended || p.is_featured) || enriched[0]
-
-  const showFeatured = Boolean(featured && !hasActiveFilters)
-  const gridPackages = showFeatured
-    ? filtered.filter((p) => p.id !== featured!.id)
-    : filtered
-
   const clearFilters = () => {
     setMeal(null)
     setGuestBand(null)
     setFilter('all')
     setQuery('')
     writeStoredIntent({ meal: null, guestBand: null, confirmed: true })
-    setIntentConfirmed(true)
   }
 
   const popupMatchCount = useMemo(
@@ -224,8 +239,23 @@ export function PackagesCatalog({
   if (!enriched.length) {
     return (
       <div className="site-container py-20 text-center">
+        {company ? (
+          <Link
+            href="/packages"
+            className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-palm"
+          >
+            <BackArrow weight="bold" className="size-3.5" />
+            {isAr ? 'العودة للشركات' : 'Back to companies'}
+          </Link>
+        ) : null}
         <h1 className="font-ios text-3xl font-semibold">
-          {isAr ? 'لا توجد باقات منشورة حاليًا' : 'No published packages yet'}
+          {company
+            ? isAr
+              ? `لا توجد باقات منشورة لـ ${companyName}`
+              : `No published packages for ${companyName}`
+            : isAr
+              ? 'لا توجد باقات منشورة حاليًا'
+              : 'No published packages yet'}
         </h1>
         <p className="mt-3 text-muted-foreground">
           {isAr
@@ -240,7 +270,7 @@ export function PackagesCatalog({
   }
 
   return (
-    <div className={cn('pb-24 sm:pb-16', !booted && 'min-h-[50vh]')}>
+    <div className={cn('flow-stage pb-32 sm:pb-16', !booted && 'min-h-[50vh]')}>
       <PackagesIntentPopup
         open={popupOpen}
         meal={meal}
@@ -253,9 +283,21 @@ export function PackagesCatalog({
       />
 
       <div className="site-container space-y-3 py-3.5 sm:space-y-4 sm:py-6 md:py-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <FlowSteps current="packages" companyHref={companyHref} />
+          {company ? (
+            <Link
+              href="/packages"
+              className="pkg-enter inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-3 py-1.5 text-xs font-semibold text-brand-palm shadow-sm transition hover:border-brand-palm/30 hover:shadow-sm active:scale-[0.98]"
+            >
+              <BackArrow weight="bold" className="size-3.5" />
+              {isAr ? 'تغيير الشركة' : 'Change company'}
+            </Link>
+          ) : null}
+        </div>
+
         {/* 1) Hero panel */}
         <section className="relative overflow-hidden rounded-2xl bg-[#2e142e] px-4 py-5 shadow-[0_18px_44px_-30px_rgba(42,18,42,0.65)] sm:rounded-[1.35rem] sm:px-6 sm:py-6">
-          {/* Geometric pattern — tiled SVG, slow drift */}
           <div
             className="pkg-geo pointer-events-none absolute inset-0"
             style={{
@@ -266,60 +308,52 @@ export function PackagesCatalog({
             }}
             aria-hidden
           />
-          {/* Soft wash — keeps text readable without hiding the geometry */}
           <div
             className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,rgba(46,20,46,0.42)_0%,rgba(46,20,46,0.12)_50%,rgba(46,20,46,0.28)_100%)]"
             aria-hidden
           />
-          <div
-            className="pkg-orb pointer-events-none absolute -end-8 -top-10 size-40 rounded-full bg-[#c9a86c]/18 blur-3xl sm:size-52"
-            aria-hidden
-          />
-          <div
-            className="pkg-orb pointer-events-none absolute -start-12 bottom-[-2.5rem] size-36 rounded-full bg-[#f7f1e7]/10 blur-3xl [animation-delay:-4.5s]"
-            aria-hidden
-          />
-          {/* Large decorative star (visible geometric accent) */}
-          <svg
-            className="pkg-star pointer-events-none absolute -end-6 top-6 size-36 text-[#c9a86c] opacity-40 sm:-end-4 sm:top-8 sm:size-44"
-            viewBox="0 0 100 100"
-            fill="none"
-            aria-hidden
-          >
-            <path
-              d="M50 4 L64 36 L98 50 L64 64 L50 96 L36 64 L2 50 L36 36 Z"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M50 22 L58 40 L78 50 L58 60 L50 78 L42 60 L22 50 L42 40 Z"
-              stroke="currentColor"
-              strokeWidth="1.2"
-              fill="currentColor"
-              fillOpacity="0.08"
-            />
-            <circle cx="50" cy="50" r="4" fill="currentColor" opacity="0.5" />
-          </svg>
 
-          <div className="relative max-w-2xl">
+          <div className="relative flex max-w-2xl items-start gap-3">
+            {company?.logo_url && /logo|logo-mark|logo-full/i.test(company.logo_url) ? (
+              <span className="relative mt-1 size-14 shrink-0 overflow-hidden rounded-xl bg-black ring-1 ring-white/15 sm:size-16">
+                <Image
+                  src={company.logo_url}
+                  alt={companyName || ''}
+                  fill
+                  className="object-contain"
+                  sizes="64px"
+                />
+              </span>
+            ) : null}
+            <div className="min-w-0">
             <p className="pkg-enter flex items-center gap-2 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-[#e0c48a]">
               <span className="pkg-dot inline-block size-1.5 rounded-full bg-[#e0c48a]" aria-hidden />
-              Packages
+              {company ? (isAr ? 'الخطوة 2 · الباقات' : 'Step 2 · Packages') : 'Packages'}
             </p>
             <h1
               className="pkg-enter mt-1.5 font-ios text-[1.45rem] font-semibold leading-snug tracking-tight text-[#f7f1e7] sm:text-2xl md:text-[1.85rem]"
               style={{ ['--pkg-i' as string]: 1 }}
             >
-              {isAr ? 'ضيافة مصممة لمناسبتك.' : 'Hospitality designed for your occasion.'}
+              {company
+                ? companyName
+                : isAr
+                  ? 'ضيافة مصممة لمناسبتك.'
+                  : 'Hospitality designed for your occasion.'}
             </h1>
             <p
               className="pkg-enter mt-2 max-w-xl text-[0.84rem] leading-relaxed text-[#f7f1e7]/88 sm:text-sm"
               style={{ ['--pkg-i' as string]: 2 }}
             >
-              {isAr
-                ? 'اختر نقطة البداية المناسبة لك، ثم خصص التفاصيل حسب احتياجك.'
-                : 'Choose a starting point, then customize the details to your needs.'}
+              {company
+                ? companyDescription ||
+                  (isAr
+                    ? 'اختر باقة، راجع التفاصيل، ثم خصص الطلب.'
+                    : 'Pick a package, review details, then customize your request.')
+                : isAr
+                  ? 'اختر نقطة البداية المناسبة لك، ثم خصص التفاصيل حسب احتياجك.'
+                  : 'Choose a starting point, then customize the details to your needs.'}
             </p>
+            </div>
           </div>
 
           <div
@@ -331,12 +365,13 @@ export function PackagesCatalog({
                 ? `${filtered.length} باقة معروضة`
                 : `${filtered.length} package${filtered.length === 1 ? '' : 's'}`}
             </p>
-            <Link
-              href="/experience/find"
+            <button
+              type="button"
+              onClick={() => setPopupOpen(true)}
               className="text-xs font-semibold text-[#4a234a] underline-offset-4 hover:underline sm:text-sm"
             >
-              {isAr ? 'اعثر على تجربتي' : 'Find my experience'}
-            </Link>
+              {isAr ? 'تصفية سريعة' : 'Quick filter'}
+            </button>
           </div>
         </section>
 
@@ -478,70 +513,16 @@ export function PackagesCatalog({
           </div>
         </section>
 
-        {/* 5) Results */}
+        {/* 5) Results — strip rows */}
         <section className="pt-0.5">
-          {showFeatured && featured && (
-            <div
-              id={`package-${featured.slug}`}
-              className="pkg-feature group relative mb-3.5 overflow-hidden rounded-2xl border border-brand-sand/35 bg-white shadow-[0_12px_32px_-26px_rgba(74,35,74,0.4)] scroll-mt-24 sm:mb-4 sm:rounded-[1.25rem]"
-            >
-              <span
-                aria-hidden
-                className="pkg-sheen pointer-events-none absolute inset-y-0 z-[2] w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent"
-              />
-              <div className="grid gap-0 md:grid-cols-2">
-                <div className="relative aspect-[16/9] overflow-hidden md:aspect-auto md:min-h-[12rem] lg:min-h-[14rem]">
-                  <div className="pkg-ken absolute inset-0">
-                    <Image
-                      src={featured.cover_image}
-                      alt={isAr ? featured.name_ar : featured.name_en}
-                      fill
-                      className="object-cover transition duration-700 ease-out group-hover:scale-[1.04]"
-                      sizes="(max-width:768px) 100vw, 50vw"
-                      priority
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-col justify-center p-4 sm:p-5 md:p-6">
-                  <p className="brand-kicker mb-1.5 text-[0.65rem]">Featured</p>
-                  <h2 className="font-ios text-lg font-semibold tracking-tight sm:text-xl">
-                    {isAr ? featured.name_ar : featured.name_en}
-                  </h2>
-                  <p className="mt-1 text-xs font-medium text-brand-palm sm:text-sm">
-                    {isAr
-                      ? featured.badge_ar || 'الأكثر اختيارًا للمناسبات المتوسطة'
-                      : featured.badge_en || 'Most chosen for mid-size occasions'}
-                  </p>
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:line-clamp-3 sm:text-sm">
-                    {isAr ? featured.description_ar : featured.description_en}
-                  </p>
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                    <Button
-                      render={<Link href={`/experience?package=${featured.slug}`} />}
-                      nativeButton={false}
-                      className="h-9 px-4 font-ios text-sm sm:h-10 sm:px-5"
-                    >
-                      {isAr ? 'خصص هذه التجربة' : 'Customize'}
-                    </Button>
-                    <Link
-                      href={`/packages/${featured.slug}`}
-                      className="text-xs font-semibold text-brand-palm underline-offset-4 hover:underline sm:text-sm"
-                    >
-                      {isAr ? 'التفاصيل' : 'Details'}
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {filtered.length > 0 ? (
-            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:gap-4 lg:grid-cols-3">
-              {(showFeatured ? gridPackages : filtered).map((pkg, index) => (
+            <div className="flex flex-col gap-2.5 sm:gap-3">
+              {filtered.map((pkg, index) => (
                 <PackageCard
                   key={pkg.id}
                   pkg={pkg}
                   index={index}
+                  priority={index < 2}
                   selected={compareIds.includes(pkg.id)}
                   onToggleCompare={toggleCompare}
                   compareDisabled={compareIds.length >= 3}

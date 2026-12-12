@@ -1,9 +1,10 @@
+import type { CSSProperties } from 'react'
 import type { Metadata, Viewport } from 'next'
-import { Inter, IBM_Plex_Sans_Arabic, Geist_Mono } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
 import { LanguageProvider } from '@/components/language-provider'
 import { VisitorTracker } from '@/components/visitor-tracker'
 import { MobileBottomNav } from '@/components/mobile-bottom-nav'
+import { HomeChatbot } from '@/components/home/home-chatbot'
 import { SplashScreen } from '@/components/splash-screen'
 import { SiteAnalyticsProvider } from '@/components/analytics/site-analytics-provider'
 import { getGoogleSiteVerification } from '@/lib/analytics'
@@ -18,27 +19,9 @@ import {
   SITE_NAME,
   SITE_URL,
 } from '@/lib/seo'
+import { googleFontsThemeHref, siteThemeCssVars } from '@/lib/site-theme-catalog'
+import { getSiteTheme } from '@/lib/site-theme'
 import './globals.css'
-
-/** Arabic UI — IBM Plex Sans Arabic. Latin UI — Inter (Dar Ward-style system sans). */
-const plexArabic = IBM_Plex_Sans_Arabic({
-  variable: '--font-plex-ar',
-  subsets: ['arabic'],
-  weight: ['300', '400', '500', '600', '700'],
-  display: 'swap',
-})
-
-const inter = Inter({
-  variable: '--font-plex-en',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  display: 'swap',
-})
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-})
 
 const googleVerification = getGoogleSiteVerification()
 
@@ -118,25 +101,34 @@ export const viewport: Viewport = {
   themeColor: '#4a234a',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const theme = await getSiteTheme()
+  const themeStyle = siteThemeCssVars(theme) as CSSProperties
+  const fontsHref = googleFontsThemeHref(theme)
+
   return (
     <html
       lang="ar"
       dir="rtl"
       suppressHydrationWarning
-      className={`${plexArabic.variable} ${inter.variable} ${geistMono.variable} lang-ar bg-background`}
+      className="lang-ar bg-background"
+      style={themeStyle}
     >
       <body className="font-ui antialiased min-w-0 text-foreground">
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={fontsHref} precedence="high" />
         <LanguageProvider>
           <SplashScreen />
           {children}
           <VisitorTracker />
           <SiteAnalyticsProvider />
           <MobileBottomNav />
+          <HomeChatbot />
         </LanguageProvider>
         <Toaster position="top-center" richColors />
       </body>

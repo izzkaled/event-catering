@@ -43,7 +43,11 @@ export function JsonLdBusiness() {
         logo: `${SITE_URL}/images/brand/logo-mark.webp`,
         email: 'izzkaled@gmail.com',
         telephone: '+96897021006',
-        sameAs: ['https://www.event-om.com', 'https://wa.me/96897021006'],
+        sameAs: [
+          'https://www.event-om.com',
+          'https://wa.me/96897021006',
+          'https://www.instagram.com/eventts.om',
+        ],
         areaServed: AREA_OMAN,
         knowsAbout: [
           'Event catering',

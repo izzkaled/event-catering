@@ -43,8 +43,8 @@ function pkg(partial: Seed): PackageWithSection {
     max_guests: Math.max(guests, Math.round(guests * 1.4)),
     per_guest_omr: String(Math.max(1.5, Number(partial.price_omr) / Math.max(guests, 1) / 2)),
     price_omr: partial.price_omr,
-    cover_image: '/images/brand/brand-table.webp',
-    gallery: ['/images/brand/brand-table.webp', '/images/brand/brand-uniform.webp'],
+    cover_image: '/images/brand/package-cover.webp',
+    gallery: ['/images/brand/package-cover.webp'],
     features_ar: ['مشروبات ترحيب', 'قهوة عربية', 'تمور', 'طاقم تقديم'],
     features_en: ['Welcome drinks', 'Arabic coffee', 'Dates', 'Service staff'],
     status: 'published',
@@ -64,9 +64,12 @@ function pkg(partial: Seed): PackageWithSection {
     section_slug: partial.section_slug,
     section_name_ar: partial.section_name_ar,
     section_name_en: partial.section_name_en,
+    supplier_slug: 'event-catering',
     supplier_logo_url: '/images/brand/logo-mark.webp',
     supplier_name_ar: 'إيفنت كاترينج',
     supplier_name_en: 'Event Catering',
+    supplier_description_ar: 'ضيافة مناسبات واجتماعات قابلة للتخصيص.',
+    supplier_description_en: 'Customizable hospitality for occasions and meetings.',
   }
 }
 

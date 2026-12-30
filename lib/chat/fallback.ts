@@ -83,8 +83,8 @@ export function fallbackChatReply(
   if (wantsAreas) {
     const areas = ar ? ctx.areas_ar.join('، ') : ctx.areas_en.join(', ')
     return ar
-      ? `${hi}\nنغطي مسقط والمناطق التالية:\n${areas}\nإذا كانت مناسبتك خارج هذه القائمة، راسلنا على واتساب للتأكيد.\n${md('عرض الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)}`
-      : `${hi}\nWe cover Muscat and these areas:\n${areas}\nIf your venue is outside this list, message us on WhatsApp to confirm.\n${md('View packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)}`
+      ? `${hi}\nنغطي مسقط والمناطق التالية:\n${areas}\nإذا كانت مناسبتك خارج هذه القائمة، راسلنا على واتساب للتأكيد.\n${md('عرض الباقات', ctx.packages_url)} · ${md('ساعدني في الاختيار', ctx.find_url)}`
+      : `${hi}\nWe cover Muscat and these areas:\n${areas}\nIf your venue is outside this list, message us on WhatsApp to confirm.\n${md('View packages', ctx.packages_url)} · ${md('Help me choose', ctx.find_url)}`
   }
 
   if (wantsPay) {
@@ -95,8 +95,8 @@ export function fallbackChatReply(
 
   if (wantsBook && /كيف|how/.test(q)) {
     return ar
-      ? `${hi}\nالطلب يتم بهدوء على أربع خطوات: اختر الشركة، ثم الباقة، راجع التفاصيل، ثم خصّص الموعد والموقع وأرسل الطلب.\n${md('ابدأ من الشركات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)}`
-      : `${hi}\nOrdering takes four steps: choose a company, choose a package, review the details, then customize the date and location and send the request.\n${md('Start with companies', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)}`
+      ? `${hi}\nالطلب ثلاث خطوات: اختر الباقة، راجع ما تشمله وسعرها، ثم اكتب الموعد والموقع وأرسل الطلب. الدفع بعد تأكيد السعر النهائي.\n${md('شاهد الباقات', ctx.packages_url)} · ${md('ساعدني في الاختيار', ctx.find_url)}`
+      : `${hi}\nOrdering takes three steps: pick a package, check what it includes and costs, then add the date and location and send the request. You pay after the final price is confirmed.\n${md('See packages', ctx.packages_url)} · ${md('Help me choose', ctx.find_url)}`
   }
 
   if (wantsBook || wantsPackages) {
@@ -129,11 +129,11 @@ export function fallbackChatReply(
         : `${hi}\nThese packages are a good place to start. Prices start from the amount shown, and each package can be customized.`
 
     return ar
-      ? `${intro}\n\n${list}\n\n${md('كل الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)}`
-      : `${intro}\n\n${list}\n\n${md('All packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)}`
+      ? `${intro}\n\n${list}\n\n${md('كل الباقات', ctx.packages_url)} · ${md('ساعدني في الاختيار', ctx.find_url)}`
+      : `${intro}\n\n${list}\n\n${md('All packages', ctx.packages_url)} · ${md('Help me choose', ctx.find_url)}`
   }
 
   return ar
-    ? `${hi}\nأقدر أساعدك باختيار الباقة، مقارنة الشركات، معرفة المناطق، أو متابعة طلبك.\nأخبرني بنوع المناسبة وعدد الضيوف إن أحببت.\n\n${md('الباقات', ctx.packages_url)} · ${md('اعثر على تجربتي', ctx.find_url)} · ${md('طلباتي', ctx.subscriptions_url)}`
-    : `${hi}\nI can help you choose a package, compare companies, check service areas, or follow a request.\nTell me the occasion and guest count if you like.\n\n${md('Packages', ctx.packages_url)} · ${md('Find my experience', ctx.find_url)} · ${md('My requests', ctx.subscriptions_url)}`
+    ? `${hi}\nأقدر أساعدك باختيار الباقة، مقارنة الشركات، معرفة المناطق، أو متابعة طلبك.\nأخبرني بنوع المناسبة وعدد الضيوف إن أحببت.\n\n${md('الباقات', ctx.packages_url)} · ${md('ساعدني في الاختيار', ctx.find_url)} · ${md('طلباتي', ctx.subscriptions_url)}`
+    : `${hi}\nI can help you choose a package, compare companies, check service areas, or follow a request.\nTell me the occasion and guest count if you like.\n\n${md('Packages', ctx.packages_url)} · ${md('Help me choose', ctx.find_url)} · ${md('My requests', ctx.subscriptions_url)}`
 }

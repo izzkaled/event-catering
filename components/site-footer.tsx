@@ -81,14 +81,13 @@ export function SiteFooter() {
 
   const exploreLeft = [
     { href: '/packages', label: t('nav.packages') },
-    { href: '/experience/find', label: isAr ? 'اعثر على تجربتي' : 'Find experience' },
     { href: '/#how', label: t('nav.how') },
     { href: '/profile', label: t('nav.profile') },
   ]
 
   const exploreRight = [
-    { href: '/experience', label: t('nav.booking') },
-    { href: '/#business', label: t('nav.business') },
+    { href: '/experience/find', label: t('nav.booking') },
+    { href: '/packages?occasion=work', label: t('nav.business') },
     { href: '/faq', label: isAr ? 'الأسئلة الشائعة' : 'FAQ' },
   ]
 
@@ -142,7 +141,7 @@ export function SiteFooter() {
           </div>
 
           <p className="mt-3 text-[0.95rem] font-semibold leading-snug text-brand-palm">
-            {isAr ? 'ضيافة مصممة لمناسبتك' : 'Hospitality designed for your occasion'}
+            {isAr ? 'اطلب ضيافة مناسبتك من شركات كاترينج في مسقط' : 'Order event catering from companies in Muscat'}
           </p>
           <p className="mt-1 text-sm leading-relaxed text-[var(--ink-muted)]">
             {isAr

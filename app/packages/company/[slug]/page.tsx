@@ -4,11 +4,11 @@ import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { PackagesCatalog } from '@/components/packages/packages-catalog'
 import {
-  getActiveCategoriesCached,
   getPublishedPackagesBySupplierSlugCached,
   getStorefrontSupplierBySlugCached,
   getStorefrontSuppliersCached,
 } from '@/lib/cache/storefront'
+import { toExperiencePackage } from '@/lib/packages/experience-map'
 import { SITE_URL } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
@@ -52,10 +52,9 @@ export default async function CompanyPackagesPage({ params }: Props) {
   const { slug: rawSlug } = await params
   const slug = rawSlug.trim().toLowerCase()
 
-  const [supplier, packages, categories] = await Promise.all([
+  const [supplier, packages] = await Promise.all([
     getStorefrontSupplierBySlugCached(slug),
     getPublishedPackagesBySupplierSlugCached(slug),
-    getActiveCategoriesCached(),
   ])
 
   const company =
@@ -82,8 +81,7 @@ export default async function CompanyPackagesPage({ params }: Props) {
       <SiteHeader />
       <main className="min-w-0 flex-1 overflow-x-clip">
         <PackagesCatalog
-          packages={packages}
-          categories={categories}
+          packages={packages.map((p) => toExperiencePackage(p))}
           company={{
             slug: company.slug,
             name_ar: company.name_ar,
@@ -91,7 +89,6 @@ export default async function CompanyPackagesPage({ params }: Props) {
             description_ar: company.description_ar,
             description_en: company.description_en,
             logo_url: company.logo_url,
-            package_count: company.package_count,
           }}
         />
       </main>

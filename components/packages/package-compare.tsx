@@ -1,48 +1,51 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { X } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
 import { Button } from '@/components/ui/button'
+import { guestRangeText, guestsText, packageName, priceForGuests } from '@/lib/packages/display'
 import { formatOmr } from '@/lib/experience/pricing'
 import type { ExperiencePackage } from '@/lib/experience/types'
 
 export function PackageCompare({
   packages,
+  guests = null,
   onClose,
 }: {
   packages: ExperiencePackage[]
+  guests?: number | null
   onClose: () => void
 }) {
   const { lang } = useLanguage()
 
-  const rows = [
+  const isAr = lang === 'ar'
+  const rows: { label: string; value: (p: ExperiencePackage) => ReactNode }[] = [
     {
-      label: lang === 'ar' ? 'السعر يبدأ من' : 'Price from',
-      value: (p: ExperiencePackage) => formatOmr(p.base_price, lang),
+      label: isAr ? 'السعر' : 'Price',
+      value: (p) => {
+        const price = priceForGuests(p, guests)
+        return `${formatOmr(price.total, lang)} ${isAr ? 'لـ' : 'for'} ${guestsText(price.guests, lang)}`
+      },
     },
     {
-      label: lang === 'ar' ? 'الضيوف' : 'Guests',
-      value: (p: ExperiencePackage) => `${p.min_guests}–${p.max_guests}`,
+      label: isAr ? 'عدد الضيوف' : 'Guests',
+      value: (p) => guestRangeText(p.min_guests, p.max_guests, lang),
     },
     {
-      label: lang === 'ar' ? 'المشروبات والضيافة' : 'Food & Beverage',
-      value: (p: ExperiencePackage) =>
-        String(p.included_service_ids.filter((id) => ['arabic-coffee', 'tea', 'dates', 'water', 'juices', 'desserts', 'canapes', 'buffet'].includes(id)).length),
+      label: isAr ? 'الشركة' : 'Company',
+      value: (p) => (isAr ? p.supplier_name_ar : p.supplier_name_en) || '—',
     },
     {
-      label: lang === 'ar' ? 'التجهيز' : 'Setup',
-      value: (p: ExperiencePackage) =>
-        String(p.included_service_ids.filter((id) => ['tables', 'chairs', 'serving-station', 'decorative-setup', 'welcome-area'].includes(id)).length),
-    },
-    {
-      label: lang === 'ar' ? 'الطاقم' : 'Staff',
-      value: (p: ExperiencePackage) =>
-        String(p.included_service_ids.filter((id) => ['servers', 'hosts', 'supervisors', 'event-staff'].includes(id)).length),
-    },
-    {
-      label: lang === 'ar' ? 'قابل للتخصيص' : 'Customization',
-      value: () => (lang === 'ar' ? 'نعم' : 'Yes'),
+      label: isAr ? 'تشمل' : 'Includes',
+      value: (p) => (
+        <ul className="space-y-1">
+          {(isAr ? p.features_ar : p.features_en).map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      ),
     },
   ]
 
@@ -53,7 +56,7 @@ export function PackageCompare({
           <h2 className="font-ios text-xl font-semibold">
             {lang === 'ar' ? 'مقارنة الباقات' : 'Compare packages'}
           </h2>
-          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-secondary" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-secondary" aria-label={isAr ? 'إغلاق' : 'Close'}>
             <X className="size-5" />
           </button>
         </div>
@@ -65,14 +68,14 @@ export function PackageCompare({
                 <th className="p-3 text-start font-medium text-muted-foreground" />
                 {packages.map((p) => (
                   <th key={p.id} className="p-3 text-start font-ios font-semibold">
-                    {lang === 'ar' ? p.name_ar : p.name_en}
+                    {packageName(p, lang)}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.label} className="border-b border-border/70">
+                <tr key={row.label} className="border-b border-border/70 align-top">
                   <td className="p-3 text-muted-foreground">{row.label}</td>
                   {packages.map((p) => (
                     <td key={p.id} className="p-3 font-medium">
@@ -89,11 +92,11 @@ export function PackageCompare({
           {packages.map((p) => (
             <Button
               key={p.id}
-              render={<Link href={`/packages/${p.slug}`} />}
+              render={<Link href={`/packages/${p.slug}${guests ? `?guests=${guests}` : ''}`} />}
               nativeButton={false}
               className="h-10 rounded-full px-4 font-ios"
             >
-              {lang === 'ar' ? p.name_ar : p.name_en}
+              {packageName(p, lang)}
             </Button>
           ))}
         </div>

@@ -83,8 +83,8 @@ function RequestReceivedInner() {
 
       <p className="mt-8 max-w-sm text-xs leading-relaxed text-muted-foreground">
         {ar
-          ? 'الدفع يتم بعد مراجعة العرض من الأدمن عند الحاجة — لا يلزم دفع الآن.'
-          : 'Payment is arranged after our team reviews the quote when needed — nothing to pay now.'}
+          ? 'لا تدفع الآن. نؤكد لك السعر النهائي أولًا، ثم تدفع.'
+          : 'Nothing to pay now. We confirm the final price first, then you pay.'}
       </p>
     </main>
   )

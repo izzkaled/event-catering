@@ -7,7 +7,7 @@ import { ChatCircle, GearSix, House, Stack, UserCircle } from '@phosphor-icons/r
 import { useLanguage } from '@/components/language-provider'
 import { cn } from '@/lib/utils'
 
-const HIDDEN_PREFIXES = ['/admin', '/auth', '/booking', '/experience']
+const HIDDEN_PREFIXES = ['/admin', '/auth', '/booking']
 
 /** Spacer height: floating bar + float gap + safe area */
 const NAV_SPACE =
@@ -25,7 +25,9 @@ export function MobileBottomNav() {
       .catch(() => setLoggedIn(false))
   }, [pathname])
 
-  const hidden = HIDDEN_PREFIXES.some((p) => pathname?.startsWith(p))
+  // A package page has its own order bar at the bottom; two bars would overlap.
+  const onPackageDetail = /^\/packages\/[^/]+$/.test(pathname || '')
+  const hidden = onPackageDetail || pathname === '/experience' || HIDDEN_PREFIXES.some((p) => pathname?.startsWith(p))
 
   useEffect(() => {
     if (hidden) return
@@ -112,7 +114,7 @@ export function MobileBottomNav() {
     },
     {
       href: '/packages',
-      label: t('nav.packages'),
+      label: lang === 'ar' ? 'الباقات' : 'Packages',
       icon: Stack,
       active: pathname?.startsWith('/packages') || pathname?.startsWith('/experience'),
     },
@@ -146,7 +148,7 @@ export function MobileBottomNav() {
             'ring-1 ring-black/[0.04]',
           )}
         >
-          <ul className="grid h-[3.45rem] grid-cols-5 gap-0.5 p-1">
+          <ul className="grid h-[3.6rem] grid-cols-5 gap-0.5 p-1">
             {items.map((item) => {
               const Icon = item.icon
               return (
@@ -158,7 +160,7 @@ export function MobileBottomNav() {
                       'transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94]',
                       item.active
                         ? 'text-brand-palm'
-                        : 'text-brand-palm/55 hover:text-brand-palm/80',
+                        : 'text-brand-palm/75 hover:text-brand-palm',
                     )}
                   >
                     <span
@@ -180,7 +182,7 @@ export function MobileBottomNav() {
                     />
                     <span
                       className={cn(
-                        'relative w-full truncate text-center text-[10.5px] leading-none tracking-wide transition-all duration-400',
+                        'relative w-full whitespace-nowrap text-center text-[0.6875rem] max-[374px]:tracking-tight min-[375px]:text-xs leading-[1.35] transition-all duration-400',
                         item.active ? 'font-bold' : 'font-semibold',
                       )}
                     >
@@ -197,7 +199,7 @@ export function MobileBottomNav() {
                   'relative flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94]',
                   pathname?.startsWith('/assistant')
                     ? 'text-brand-palm'
-                    : 'text-brand-palm/55 hover:text-brand-palm/80',
+                    : 'text-brand-palm/75 hover:text-brand-palm',
                 )}
               >
                 <span
@@ -214,7 +216,7 @@ export function MobileBottomNav() {
                   className="relative size-[1.35rem] shrink-0"
                   aria-hidden
                 />
-                <span className="relative w-full truncate text-center text-[10.5px] font-semibold leading-none tracking-wide">
+                <span className="relative w-full whitespace-nowrap text-center text-[0.6875rem] max-[374px]:tracking-tight min-[375px]:text-xs font-semibold leading-[1.35]">
                   {lang === 'ar' ? 'المساعد' : 'Helper'}
                 </span>
               </Link>
@@ -226,7 +228,7 @@ export function MobileBottomNav() {
                   'relative flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.94]',
                   pathname?.startsWith('/settings')
                     ? 'text-brand-palm'
-                    : 'text-brand-palm/55 hover:text-brand-palm/80',
+                    : 'text-brand-palm/75 hover:text-brand-palm',
                 )}
               >
                 <span
@@ -243,7 +245,7 @@ export function MobileBottomNav() {
                   className="relative size-[1.35rem] shrink-0"
                   aria-hidden
                 />
-                <span className="relative w-full truncate text-center text-[10.5px] font-semibold leading-none tracking-wide">
+                <span className="relative w-full whitespace-nowrap text-center text-[0.6875rem] max-[374px]:tracking-tight min-[375px]:text-xs font-semibold leading-[1.35]">
                   {lang === 'ar' ? 'الإعدادات' : 'Settings'}
                 </span>
               </Link>

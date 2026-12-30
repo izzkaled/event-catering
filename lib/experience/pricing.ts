@@ -33,6 +33,9 @@ export function formatServicePriceLabel(
   return formatOmr(unit, lang)
 }
 
+/** Added to the order by type of place (OMR). */
+export const LOCATION_FEES: Record<VenueType, number> = { indoor: 0, venue: 25, outdoor: 40 }
+
 export function calculateExperiencePrice(input: {
   pkg: ExperiencePackage
   guests: number
@@ -64,7 +67,7 @@ export function calculateExperiencePrice(input: {
     else services += line
   }
 
-  const location = venueType === 'outdoor' ? 40 : venueType === 'venue' ? 25 : 0
+  const location = venueType ? LOCATION_FEES[venueType] : 0
   const packageBase = pkg.base_price
   const estimatedTotal = packageBase + guestsExtra + services + setup + staff + location
 
@@ -80,6 +83,7 @@ export function calculateExperiencePrice(input: {
 }
 
 export function formatOmr(amount: number, lang: 'ar' | 'en' = 'ar') {
-  const value = Math.round(amount)
+  // Show the exact amount charged (332.5, not 333).
+  const value = Number((Number(amount) || 0).toFixed(2))
   return lang === 'ar' ? `${value} ر.ع` : `${value} OMR`
 }

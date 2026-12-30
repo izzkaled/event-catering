@@ -4,7 +4,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { LanguageProvider } from '@/components/language-provider'
 import { VisitorTracker } from '@/components/visitor-tracker'
 import { MobileBottomNav } from '@/components/mobile-bottom-nav'
-import { HomeChatbot } from '@/components/home/home-chatbot'
+import { ContactLauncher } from '@/components/contact-launcher'
 import { SplashScreen } from '@/components/splash-screen'
 import { SiteAnalyticsProvider } from '@/components/analytics/site-analytics-provider'
 import { getGoogleSiteVerification } from '@/lib/analytics'
@@ -128,7 +128,7 @@ export default async function RootLayout({
           <VisitorTracker />
           <SiteAnalyticsProvider />
           <MobileBottomNav />
-          <HomeChatbot />
+          <ContactLauncher />
         </LanguageProvider>
         <Toaster position="top-center" richColors />
       </body>

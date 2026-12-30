@@ -6,11 +6,11 @@ import { cn } from '@/lib/utils'
 
 const SCENE_MS = 7200
 
+// Food first: the opening photo should say "catering" before any text is read.
 const SCENES = [
-  { src: '/images/brand/brand-table.webp', origin: '64% 46%', drift: 'hero-drift-a' },
+  { src: '/images/brand/story/individuals.webp', origin: '50% 52%', drift: 'hero-drift-a' },
   { src: '/images/brand/story/business.webp', origin: '50% 42%', drift: 'hero-drift-b' },
   { src: '/images/brand/story/government.webp', origin: '48% 44%', drift: 'hero-drift-c' },
-  { src: '/images/brand/story/individuals.webp', origin: '50% 52%', drift: 'hero-drift-a' },
   { src: '/images/brand/story/custom.webp', origin: '46% 42%', drift: 'hero-drift-b' },
 ] as const
 
@@ -125,11 +125,6 @@ export function HeroStage({ alt }: { alt: string }) {
       })}
 
       {!reduced && <div className="hero-light" />}
-      {!reduced && (
-        <div className="hero-progress-track">
-          <span key={cycle} className="hero-progress" />
-        </div>
-      )}
     </div>
   )
 }

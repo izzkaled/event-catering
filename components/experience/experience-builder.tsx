@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -19,15 +18,15 @@ import { normalizePhone } from '@/lib/auth/phone'
 import { saveReturnTo } from '@/lib/auth/session-storage'
 import { MUSCAT_AREAS, MUSCAT_AREAS_EN, PREFERRED_TIMES, PREFERRED_TIMES_EN } from '@/lib/constants'
 import { CATALOG_SERVICES, getServiceById } from '@/lib/experience/catalog'
-import { OCCASION_OPTIONS } from '@/lib/experience/filters'
 import {
   calculateExperiencePrice,
   formatOmr,
   formatServicePriceLabel,
+  LOCATION_FEES,
   maxOrderGuests,
-  serviceLineTotal,
 } from '@/lib/experience/pricing'
 import { createEmptyDraft, getActiveDraftId, getDraft, saveDraft } from '@/lib/experience/save'
+import { guestRangeText, packageImage, packageName } from '@/lib/packages/display'
 import { weekdayArFromIsoDate } from '@/lib/packages/semantics'
 import type {
   CatalogService,
@@ -39,15 +38,18 @@ import type {
 } from '@/lib/experience/types'
 import { cn } from '@/lib/utils'
 
-const STEPS = [
-  { id: 'guests', ar: 'الضيوف', en: 'Guests' },
-  { id: 'services', ar: 'الخدمات', en: 'Services' },
-  { id: 'review', ar: 'المراجعة', en: 'Review' },
-  { id: 'request', ar: 'الطلب', en: 'Request' },
-] as const
+type StepId = 'details' | 'services' | 'request'
 
-const REVIEW_STEP = STEPS.findIndex((s) => s.id === 'review')
-const REQUEST_STEP = STEPS.findIndex((s) => s.id === 'request')
+const STEP_TITLES: Record<StepId, { ar: string; en: string }> = {
+  details: { ar: 'متى وأين المناسبة؟', en: 'When and where is it?' },
+  services: { ar: 'هل تريد إضافات؟', en: 'Any extras?' },
+  request: { ar: 'راجع وأرسل الطلب', en: 'Review and send' },
+}
+
+/** Contact fields typed before the login detour; kept for this tab only. */
+const CONTACT_KEY = 'event_order_contact'
+
+type FieldErrors = Partial<Record<'guests' | 'date' | 'time' | 'area' | 'location' | 'name' | 'phone', string>>
 
 function occasionFromPackage(pkg: ExperiencePackage): OccasionType {
   const order: OccasionType[] = [
@@ -78,9 +80,9 @@ const SERVICE_GROUPS: { id: ServiceCategory; ar: string; en: string }[] = [
 ]
 
 const VENUES: { id: VenueType; ar: string; en: string }[] = [
-  { id: 'indoor', ar: 'داخلي', en: 'Indoor' },
-  { id: 'outdoor', ar: 'خارجي', en: 'Outdoor' },
-  { id: 'venue', ar: 'قاعة / موقع', en: 'Venue' },
+  { id: 'indoor', ar: 'مكان مغلق (بيت أو مكتب)', en: 'Indoors (home or office)' },
+  { id: 'venue', ar: 'قاعة', en: 'Hall or venue' },
+  { id: 'outdoor', ar: 'مكان مفتوح', en: 'Outdoors' },
 ]
 
 type Props = {
@@ -88,14 +90,22 @@ type Props = {
   /** Live services from admin library (preferred). Falls back to static catalog. */
   services?: CatalogService[]
   initialDraftId?: string | null
+  /** Guest count picked while browsing. */
+  initialGuests?: number | null
 }
 
-export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
+export function ExperienceBuilder({ pkg, services, initialDraftId, initialGuests }: Props) {
   const { lang, t } = useLanguage()
   const router = useRouter()
   const searchParams = useSearchParams()
   const catalog = services?.length ? services : CATALOG_SERVICES
   const resolveService = (id: string) => catalog.find((s) => s.id === id) || getServiceById(id)
+  const addonCatalog = catalog.filter(
+    (s) => (pkg.addon_service_ids || []).includes(s.id) && !pkg.included_service_ids.includes(s.id),
+  )
+  // Most packages have no extras; an empty step only confuses people.
+  const steps: StepId[] = addonCatalog.length ? ['details', 'services', 'request'] : ['details', 'request']
+  const requestStep = steps.length - 1
   const [step, setStep] = useState(0)
   const [stepDir, setStepDir] = useState(1)
   const [draft, setDraft] = useState<ExperienceDraft>(() =>
@@ -103,7 +113,8 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
       packageId: pkg.id,
       packageSlug: pkg.slug,
       occasion: occasionFromPackage(pkg),
-      guests: pkg.visits_per_week,
+      guests: initialGuests || pkg.visits_per_week,
+      venueType: 'indoor',
       selectedServiceIds: [...pkg.included_service_ids],
       budget: null,
     }),
@@ -112,11 +123,12 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
   const [contactPhone, setContactPhone] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [contactArea, setContactArea] = useState('')
-  const [contactAddress, setContactAddress] = useState('')
   const [contactNotes, setContactNotes] = useState('')
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [loginDialogOpen, setLoginDialogOpen] = useState(false)
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null)
+  const [errors, setErrors] = useState<FieldErrors>({})
 
   useEffect(() => {
     const draftId = initialDraftId || getActiveDraftId()
@@ -126,23 +138,43 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
       const allowed = new Set([...(pkg.included_service_ids || []), ...(pkg.addon_service_ids || [])])
       setDraft({
         ...existing,
+        guests: initialGuests || existing.guests,
+        venueType: existing.venueType || 'indoor',
         occasion: existing.occasion || occasionFromPackage(pkg),
         selectedServiceIds: existing.selectedServiceIds.filter((id) => allowed.has(id)),
         budget: null,
       })
-      if (existing.location) setContactAddress((prev) => prev || existing.location)
     }
   }, [initialDraftId, pkg.slug])
 
   useEffect(() => {
-    if (searchParams.get('request') === '1') setStep(REQUEST_STEP)
-  }, [searchParams])
+    if (searchParams.get('request') === '1') setStep(requestStep)
+  }, [searchParams, requestStep])
+
+  // Restored before the profile request below resolves, so typed values win over saved ones.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(CONTACT_KEY)
+      if (!raw) return
+      sessionStorage.removeItem(CONTACT_KEY)
+      const c = JSON.parse(raw) as Record<'name' | 'phone' | 'email' | 'area' | 'notes', string>
+      setContactName((prev) => prev || c.name || '')
+      setContactPhone((prev) => prev || c.phone || '')
+      setContactEmail((prev) => prev || c.email || '')
+      setContactArea((prev) => prev || c.area || '')
+      setContactNotes((prev) => prev || c.notes || '')
+    } catch {
+      /* private mode or stale data */
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     fetch('/api/profile', { credentials: 'include' })
       .then(async (res) => {
-        if (!res.ok || cancelled) return
+        if (cancelled) return
+        setLoggedIn(res.ok)
+        if (!res.ok) return
         const data = (await res.json()) as {
           user: {
             name: string | null
@@ -157,7 +189,8 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
         setContactPhone((prev) => prev || (data.user.phone || '').replace(/\D/g, '').replace(/^968/, '').slice(0, 8))
         setContactEmail((prev) => prev || data.user.email || '')
         setContactArea((prev) => prev || data.user.area || '')
-        setContactAddress((prev) => prev || data.user.address || '')
+        const address = data.user.address || ''
+        if (address) setDraft((prev) => (prev.location ? prev : { ...prev, location: address }))
       })
       .catch(() => {})
     return () => {
@@ -181,7 +214,7 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
     setDraft((prev) => ({ ...prev, ...patch }))
   }
 
-  const persist = (opts?: { silent?: boolean }) => {
+  const persist = () => {
     const saved = saveDraft({
       ...draft,
       packageId: pkg.id,
@@ -198,13 +231,6 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
         estimated_total_omr: price.estimatedTotal,
       }),
     }).catch(() => {})
-    if (!opts?.silent) {
-      toast.success(
-        lang === 'ar'
-          ? `تم حفظ تجربتك: ${saved.id}`
-          : `Experience saved: ${saved.id}`,
-      )
-    }
     return saved
   }
 
@@ -240,11 +266,58 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
     setStep(target)
   }
 
-  const goToRequest = () => {
-    persist({ silent: true })
-    if (draft.location && !contactAddress) setContactAddress(draft.location)
-    goStep(REQUEST_STEP)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  const checkDetails = (): FieldErrors => {
+    const ar = lang === 'ar'
+    const found: FieldErrors = {}
+    if (!Number.isInteger(draft.guests) || draft.guests < 1 || draft.guests > maxOrderGuests(pkg)) {
+      found.guests = ar
+        ? `اكتب عددًا بين 1 و${maxOrderGuests(pkg)}`
+        : `Enter a number between 1 and ${maxOrderGuests(pkg)}`
+    }
+    if (!draft.date) found.date = ar ? 'اختر تاريخ المناسبة' : 'Choose the date'
+    if (!(PREFERRED_TIMES as readonly string[]).includes(draft.time)) {
+      found.time = ar ? 'اختر الوقت' : 'Choose a time'
+    }
+    if (!contactArea) found.area = ar ? 'اختر المنطقة' : 'Choose the area'
+    if (!draft.location.trim()) found.location = ar ? 'اكتب عنوان المكان' : 'Enter the address'
+    return found
+  }
+
+  /** Shows errors next to their fields and moves to the first one. */
+  const showErrors = (found: FieldErrors) => {
+    setErrors(found)
+    const first = Object.keys(found)[0]
+    if (!first) return false
+    window.setTimeout(() => {
+      const el = document.getElementById(first)
+      el?.focus({ preventScroll: true })
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, 60)
+    return true
+  }
+
+  const saveBeforeLogin = () => {
+    persist()
+    try {
+      sessionStorage.setItem(
+        CONTACT_KEY,
+        JSON.stringify({
+          name: contactName,
+          phone: contactPhone,
+          email: contactEmail,
+          area: contactArea,
+          notes: contactNotes,
+        }),
+      )
+    } catch {
+      /* private mode */
+    }
+  }
+
+  const loginNow = () => {
+    saveBeforeLogin()
+    saveReturnTo(`/experience?package=${pkg.slug}${step === requestStep ? '&request=1' : ''}`)
+    router.push('/auth/login')
   }
 
   const submitRequest = async () => {
@@ -257,36 +330,18 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
       router.push('/packages')
       return
     }
-    if (!Number.isInteger(draft.guests) || draft.guests < 1 || draft.guests > maxOrderGuests(pkg)) {
-      toast.error(
-        lang === 'ar'
-          ? `عدد الضيوف يجب أن يكون بين 1 و${maxOrderGuests(pkg)}`
-          : `Guest count must be between 1 and ${maxOrderGuests(pkg)}`,
-      )
+    const detailErrors = checkDetails()
+    if (Object.keys(detailErrors).length) {
+      goStep(0)
+      showErrors(detailErrors)
       return
     }
-    if (!draft.date) {
-      toast.error(lang === 'ar' ? 'حدّد تاريخ المناسبة' : 'Set the occasion date')
-      return
-    }
-    if (!draft.time || !(PREFERRED_TIMES as readonly string[]).includes(draft.time)) {
-      toast.error(lang === 'ar' ? 'اختر وقتًا من القائمة' : 'Choose a time from the list')
-      return
-    }
-    if (!draft.location.trim()) {
-      toast.error(lang === 'ar' ? 'أدخل موقع المناسبة' : 'Enter the venue location')
-      return
-    }
-    const address = draft.location.trim() || contactAddress.trim()
-    if (!contactName.trim() || !contactPhone.trim() || !contactArea || !address) {
-      toast.error(t('booking.required'))
-      return
-    }
+    const address = draft.location.trim()
     const normalized = normalizePhone(contactPhone)
-    if (!normalized) {
-      toast.error(t('booking.invalidPhone'))
-      return
-    }
+    const contactErrors: FieldErrors = {}
+    if (!contactName.trim()) contactErrors.name = lang === 'ar' ? 'اكتب اسمك' : 'Enter your name'
+    if (!normalized) contactErrors.phone = t('booking.invalidPhone')
+    if (showErrors(contactErrors) || !normalized) return
     if (isTurnstileConfigured() && !turnstileToken) {
       toast.error(lang === 'ar' ? 'أكمل التحقق الأمني أولًا' : 'Complete the security check first')
       return
@@ -294,12 +349,13 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
 
     const profileRes = await fetch('/api/profile', { credentials: 'include' })
     if (!profileRes.ok) {
+      saveBeforeLogin()
       saveReturnTo(`/experience?package=${pkg.slug}&request=1`)
       setLoginDialogOpen(true)
       return
     }
 
-    const saved = persist({ silent: true })
+    const saved = persist()
     setSubmitting(true)
     try {
       await fetch('/api/profile', {
@@ -369,503 +425,365 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
   }
 
   const next = () => {
-    if (step === REVIEW_STEP) {
-      goToRequest()
-      return
-    }
-    goStep(Math.min(STEPS.length - 1, step + 1))
+    if (steps[step] === 'details' && showErrors(checkDetails())) return
+    setErrors({})
+    persist()
+    goStep(Math.min(requestStep, step + 1))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-  const back = () => goStep(Math.max(0, step - 1))
+  const back = () => {
+    goStep(Math.max(0, step - 1))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
-  const areas = lang === 'ar' ? MUSCAT_AREAS : MUSCAT_AREAS_EN
-  const times = lang === 'ar' ? PREFERRED_TIMES : PREFERRED_TIMES_EN
+  const isAr = lang === 'ar'
+  const areas = isAr ? MUSCAT_AREAS : MUSCAT_AREAS_EN
+  const times = isAr ? PREFERRED_TIMES : PREFERRED_TIMES_EN
   const today = new Date().toISOString().split('T')[0]
-  const stepId = STEPS[step]?.id
-  const occasionLabel =
-    OCCASION_OPTIONS.find((o) => o.id === (draft.occasion || occasionFromPackage(pkg)))?.[
-      lang === 'ar' ? 'ar' : 'en'
-    ] || '—'
-
-  const companyHref = pkg.supplier_slug
-    ? `/packages/company/${pkg.supplier_slug}`
-    : '/packages'
-  const includedServices = catalog.filter((s) => pkg.included_service_ids.includes(s.id))
-  const addonCatalog = catalog.filter(
-    (s) =>
-      (pkg.addon_service_ids || []).includes(s.id) && !pkg.included_service_ids.includes(s.id),
-  )
+  const stepId = steps[step] ?? 'details'
+  const areaLabel = areas[(MUSCAT_AREAS as readonly string[]).indexOf(contactArea)] || contactArea
+  const timeLabel = times[(PREFERRED_TIMES as readonly string[]).indexOf(draft.time)] || draft.time
+  const venueLabel = VENUES.find((v) => v.id === draft.venueType)?.[lang] || '—'
+  const extras = draft.selectedServiceIds
+    .filter((id) => !pkg.included_service_ids.includes(id))
+    .map((id) => {
+      const service = resolveService(id)
+      return service ? (isAr ? service.name_ar : service.name_en) : id
+    })
+  const nextLabel = isAr ? 'التالي' : 'Next'
+  const submitLabel = isAr ? 'إرسال الطلب' : 'Send request'
+  const fieldClass = 'mt-1.5 h-12 text-base'
+  const selectClass =
+    'mt-1.5 flex h-12 w-full rounded-lg border border-input bg-background px-3 text-base aria-invalid:border-destructive'
 
   return (
-    <div className="flow-stage site-container relative py-8 pb-28 sm:py-12 sm:pb-12">
-      <div className="mb-6 space-y-4">
-        <FlowSteps
-          current="customize"
-          companyHref={companyHref}
-          packageHref={`/packages/${pkg.slug}`}
-        />
+    <div className="flow-stage site-container pb-32 pt-5 sm:py-8">
+      <FlowSteps current="request" packageHref={`/packages/${pkg.slug}`} />
 
-        <div className="flow-strip flex overflow-hidden rounded-xl border border-[var(--line)] bg-white shadow-[0_10px_28px_-24px_rgba(31,26,23,0.35)]">
-          <div className="relative hidden w-28 shrink-0 sm:block">
-            <Image src={pkg.cover_image || '/images/brand/package-cover.webp'} alt="" fill className="object-cover" sizes="112px" />
-          </div>
-          <div className="min-w-0 flex-1 px-4 py-3 sm:px-5 sm:py-4">
-            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-brand-palm/80">
-              {lang === 'ar' ? 'الخطوة 4 · التخصيص' : 'Step 4 · Customize'}
-            </p>
-            <h1 className="mt-1 truncate font-ios text-xl font-semibold tracking-tight sm:text-2xl">
-              {lang === 'ar' ? pkg.name_ar : pkg.name_en}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {lang === 'ar'
-                ? 'أكمل الضيوف والموعد والخدمات الإضافية ثم أرسل الطلب.'
-                : 'Set guests, schedule, and optional add-ons, then submit.'}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-full border border-brand-sand/40 bg-brand-sand/10 px-2.5 py-1 font-semibold text-brand-palm">
-                {lang === 'ar' ? `المناسبة: ${occasionLabel}` : `Occasion: ${occasionLabel}`}
-              </span>
-              {pkg.supplier_name_ar || pkg.supplier_name_en ? (
-                <Link
-                  href={companyHref}
-                  className="rounded-full border border-[var(--line)] px-2.5 py-1 font-semibold text-[var(--ink-muted)] transition hover:text-brand-palm"
-                >
-                  {lang === 'ar' ? pkg.supplier_name_ar : pkg.supplier_name_en}
-                </Link>
-              ) : null}
-            </div>
-          </div>
+      <div className="mt-5 flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-white p-3">
+        <span className="relative size-16 shrink-0 overflow-hidden rounded-xl">
+          <Image src={packageImage(pkg)} alt="" fill className="object-cover" sizes="64px" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-ios font-semibold leading-snug">{packageName(pkg, lang)}</p>
+          <p className="text-sm text-[var(--ink-soft)]">
+            {[isAr ? pkg.supplier_name_ar : pkg.supplier_name_en, isAr ? pkg.description_ar : pkg.description_en]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
         </div>
       </div>
 
-      <div className="mb-8 flex gap-2 overflow-x-auto pb-1">
-        {STEPS.map((s, i) => (
+      {loggedIn === false ? (
+        <p className="mt-3 rounded-xl bg-brand-sand/20 px-4 py-3 text-sm leading-relaxed text-[var(--ink)]">
+          {isAr
+            ? 'ستحتاج تسجيل دخول سريع (Google أو البريد) قبل إرسال الطلب. ما تكتبه هنا يبقى محفوظًا. '
+            : 'You will need a quick sign-in (Google or email) before sending. What you type here is kept. '}
           <button
-            key={s.id}
             type="button"
-            data-active={i === step}
-            onClick={() => {
-              if (i === REQUEST_STEP) {
-                goToRequest()
-                return
-              }
-              goStep(i)
-            }}
-            className={cn(
-              'flow-chip-active shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold active:scale-[0.98]',
-              i === step
-                ? 'bg-brand-palm text-brand-cream shadow-sm'
-                : i < step
-                  ? 'bg-brand-sand/25 text-brand-palm'
-                  : 'bg-secondary text-muted-foreground',
-            )}
+            onClick={loginNow}
+            className="font-semibold text-brand-palm underline underline-offset-4"
           >
-            {String(i + 1).padStart(2, '0')} · {lang === 'ar' ? s.ar : s.en}
+            {isAr ? 'سجّل الدخول الآن' : 'Sign in now'}
           </button>
-        ))}
-      </div>
+        </p>
+      ) : null}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div
           key={step}
           className={cn(
-            'min-w-0 rounded-2xl border border-border/80 bg-card/50',
-            stepId === 'request' ? 'p-3.5 sm:p-4' : 'p-5 sm:p-6',
+            'min-w-0 rounded-2xl border border-[var(--line)] bg-white p-4 sm:p-6',
             stepDir >= 0 ? 'flow-swap-fwd' : 'flow-swap-back',
           )}
         >
-          {stepId === 'guests' && (
-            <StepShell
-              title={lang === 'ar' ? 'كم ضيفًا تتوقع؟' : 'How many guests do you expect?'}
-            >
-              <Label htmlFor="guests">{lang === 'ar' ? 'عدد الضيوف' : 'Guests'}</Label>
-              <Input
-                id="guests"
-                type="number"
-                min={pkg.min_guests}
-                max={maxOrderGuests(pkg)}
-                value={draft.guests}
-                onChange={(e) => update({ guests: Number(e.target.value) || 0 })}
-                className="mt-2 h-12 max-w-xs text-lg font-semibold"
-              />
-              <p className="mt-2 text-sm text-muted-foreground">
-                {lang === 'ar'
-                  ? `النطاق المقترح لهذه الباقة: ${pkg.min_guests}–${pkg.max_guests}`
-                  : `Suggested range for this package: ${pkg.min_guests}–${pkg.max_guests}`}
-              </p>
-            </StepShell>
+          <p className="text-sm text-[var(--ink-muted)]">
+            {isAr ? `الجزء ${step + 1} من ${steps.length}` : `Part ${step + 1} of ${steps.length}`}
+          </p>
+          <h1 className="mb-5 font-ios text-xl font-semibold tracking-tight sm:text-2xl">
+            {STEP_TITLES[stepId][lang]}
+          </h1>
+
+          {stepId === 'details' && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field id="guests" label={isAr ? 'عدد الضيوف' : 'Guests'} error={errors.guests} className="sm:col-span-2">
+                <Input
+                  id="guests"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={maxOrderGuests(pkg)}
+                  value={draft.guests || ''}
+                  onChange={(e) => update({ guests: Number(e.target.value) || 0 })}
+                  aria-invalid={Boolean(errors.guests)}
+                  className={cn(fieldClass, 'max-w-40 font-semibold')}
+                />
+                <p className="mt-1.5 text-sm text-[var(--ink-soft)]">
+                  {isAr ? 'الباقة تناسب ' : 'Fits '}
+                  {guestRangeText(pkg.min_guests, pkg.max_guests, lang)}.{' '}
+                  {pkg.per_guest_omr > 0
+                    ? isAr
+                      ? `كل ضيف بعد ${pkg.visits_per_week} يضيف ${formatOmr(pkg.per_guest_omr, lang)}.`
+                      : `Each guest above ${pkg.visits_per_week} adds ${formatOmr(pkg.per_guest_omr, lang)}.`
+                    : null}
+                </p>
+              </Field>
+              <Field id="date" label={isAr ? 'التاريخ' : 'Date'} error={errors.date}>
+                <Input
+                  id="date"
+                  type="date"
+                  min={today}
+                  value={draft.date}
+                  onChange={(e) => update({ date: e.target.value })}
+                  aria-invalid={Boolean(errors.date)}
+                  className={fieldClass}
+                />
+              </Field>
+              <Field id="time" label={isAr ? 'الوقت' : 'Time'} error={errors.time}>
+                <select
+                  id="time"
+                  value={draft.time}
+                  onChange={(e) => update({ time: e.target.value })}
+                  aria-invalid={Boolean(errors.time)}
+                  className={selectClass}
+                >
+                  <option value="">{isAr ? 'اختر الوقت' : 'Select time'}</option>
+                  {PREFERRED_TIMES.map((arTime, i) => (
+                    <option key={arTime} value={arTime}>
+                      {times[i]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field id="area" label={isAr ? 'المنطقة' : 'Area'} error={errors.area}>
+                <select
+                  id="area"
+                  value={contactArea}
+                  onChange={(e) => setContactArea(e.target.value)}
+                  aria-invalid={Boolean(errors.area)}
+                  className={selectClass}
+                >
+                  <option value="">{isAr ? 'اختر المنطقة' : 'Select area'}</option>
+                  {MUSCAT_AREAS.map((arArea, i) => (
+                    <option key={arArea} value={arArea}>
+                      {areas[i]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field id="location" label={isAr ? 'العنوان' : 'Address'} error={errors.location}>
+                <Input
+                  id="location"
+                  value={draft.location}
+                  onChange={(e) => update({ location: e.target.value })}
+                  placeholder={isAr ? 'الشارع، المبنى أو اسم القاعة' : 'Street, building or hall name'}
+                  aria-invalid={Boolean(errors.location)}
+                  className={fieldClass}
+                />
+              </Field>
+              <fieldset className="sm:col-span-2">
+                <legend className="text-sm font-medium">{isAr ? 'نوع المكان' : 'Type of place'}</legend>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {VENUES.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => update({ venueType: v.id })}
+                      aria-pressed={draft.venueType === v.id}
+                      className={cn(
+                        'min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition',
+                        draft.venueType === v.id
+                          ? 'border-brand-palm bg-brand-palm text-brand-cream'
+                          : 'border-[var(--line)] hover:border-brand-palm/40',
+                      )}
+                    >
+                      {v[lang]}
+                      {LOCATION_FEES[v.id] ? ` + ${formatOmr(LOCATION_FEES[v.id], lang)}` : ''}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
           )}
 
           {stepId === 'services' && (
-            <StepShell
-              title={lang === 'ar' ? 'الخدمات والتخصيص' : 'Services & extras'}
-            >
-              <div className="space-y-8">
-                {includedServices.length > 0 ? (
-                  <div>
-                    <h3 className="mb-2 font-ios text-base font-semibold">
-                      {lang === 'ar' ? 'مشمول في الباقة' : 'Included in package'}
-                    </h3>
-                    <p className="mb-3 text-sm text-muted-foreground">
-                      {lang === 'ar'
-                        ? 'هذه العناصر ضمن الباقة ولا تُحسب إضافيًا.'
-                        : 'These items come with the package and are not charged again.'}
-                    </p>
-                    <ul className="flex flex-col gap-2">
-                      {includedServices.map((service) => (
-                        <li
-                          key={service.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-brand-sand/35 bg-brand-sand/10 px-3.5 py-2.5"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate font-ios text-sm font-semibold">
-                              {lang === 'ar' ? service.name_ar : service.name_en}
-                            </p>
-                          </div>
-                          <span className="shrink-0 text-xs font-semibold text-brand-palm">
-                            {lang === 'ar' ? 'مشمولة' : 'Included'}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
-                {SERVICE_GROUPS.map((group) => {
-                  const items = addonCatalog.filter((s) => s.category === group.id)
-                  if (!items.length) return null
-                  return (
-                    <div key={group.id}>
-                      <h3 className="mb-3 font-ios text-base font-semibold">
-                        {lang === 'ar' ? group.ar : group.en}
-                      </h3>
-                      <div className="flex flex-col gap-2">
-                        {items.map((service) => {
-                          const active = draft.selectedServiceIds.includes(service.id)
-                          const line = serviceLineTotal(service, draft.guests)
-                          return (
-                            <button
-                              key={service.id}
-                              type="button"
-                              onClick={() => toggleService(service.id)}
-                              className={cn(
-                                'flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-start transition',
-                                active
-                                  ? 'border-brand-sand bg-brand-sand/10'
-                                  : 'border-border hover:border-brand-sand/40',
-                              )}
-                            >
-                              <div className="min-w-0">
-                                <p className="font-ios text-sm font-semibold">
-                                  {lang === 'ar' ? service.name_ar : service.name_en}
-                                </p>
-                                {(lang === 'ar' ? service.description_ar : service.description_en) ? (
-                                  <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                                    {lang === 'ar' ? service.description_ar : service.description_en}
-                                  </p>
-                                ) : null}
-                              </div>
-                              <div className="shrink-0 text-end">
-                                <p className="text-sm font-semibold text-primary">
-                                  + {formatServicePriceLabel(service, draft.guests, lang)}
-                                </p>
-                                {service.pricing_model === 'per_guest' ? (
-                                  <p className="ltr-data mt-0.5 text-[11px] text-muted-foreground">
-                                    = {formatOmr(line, lang)}
-                                  </p>
-                                ) : null}
-                                <p className="mt-1 text-xs font-medium">
-                                  {active
-                                    ? lang === 'ar'
-                                      ? 'مضافة'
-                                      : 'Added'
-                                    : lang === 'ar'
-                                      ? 'إضافة'
-                                      : 'Add'}
-                                </p>
-                              </div>
-                            </button>
-                          )
-                        })}
-                      </div>
+            <div className="space-y-6">
+              {SERVICE_GROUPS.map((group) => {
+                const items = addonCatalog.filter((s) => s.category === group.id)
+                if (!items.length) return null
+                return (
+                  <div key={group.id}>
+                    <h2 className="mb-2 font-ios text-base font-semibold">{group[lang]}</h2>
+                    <div className="flex flex-col gap-2">
+                      {items.map((service) => {
+                        const active = draft.selectedServiceIds.includes(service.id)
+                        const description = isAr ? service.description_ar : service.description_en
+                        return (
+                          <button
+                            key={service.id}
+                            type="button"
+                            onClick={() => toggleService(service.id)}
+                            aria-pressed={active}
+                            className={cn(
+                              'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-start transition',
+                              active
+                                ? 'border-brand-palm bg-brand-palm/5'
+                                : 'border-[var(--line)] hover:border-brand-palm/40',
+                            )}
+                          >
+                            <span className="min-w-0">
+                              <span className="block font-semibold">{isAr ? service.name_ar : service.name_en}</span>
+                              {description ? (
+                                <span className="mt-0.5 block text-sm text-[var(--ink-soft)]">{description}</span>
+                              ) : null}
+                            </span>
+                            <span className="shrink-0 text-end text-sm font-semibold text-brand-palm">
+                              + {formatServicePriceLabel(service, draft.guests, lang)}
+                              <span className="mt-0.5 block text-xs">
+                                {active ? (isAr ? 'أضيفت' : 'Added') : isAr ? 'إضافة' : 'Add'}
+                              </span>
+                            </span>
+                          </button>
+                        )
+                      })}
                     </div>
-                  )
-                })}
-              </div>
-            </StepShell>
-          )}
-
-          {stepId === 'review' && (
-            <StepShell title={lang === 'ar' ? 'تجربتك' : 'Your Experience'}>
-              <dl className="space-y-3 text-sm">
-                <Row
-                  label={lang === 'ar' ? 'الباقة' : 'Package'}
-                  value={lang === 'ar' ? pkg.name_ar : pkg.name_en}
-                />
-                <Row label={lang === 'ar' ? 'المناسبة' : 'Occasion'} value={occasionLabel} />
-                <Row label={lang === 'ar' ? 'الضيوف' : 'Guests'} value={String(draft.guests)} />
-                <Row label={lang === 'ar' ? 'التاريخ' : 'Date'} value={draft.date || '—'} />
-                <Row label={lang === 'ar' ? 'الوقت' : 'Time'} value={draft.time || '—'} />
-                <Row label={lang === 'ar' ? 'الموقع' : 'Location'} value={draft.location || '—'} />
-                <Row
-                  label={lang === 'ar' ? 'خدمات إضافية' : 'Additional Services'}
-                  value={
-                    draft.selectedServiceIds
-                      .filter((id) => !pkg.included_service_ids.includes(id))
-                      .map((id) => {
-                        const s = resolveService(id)
-                        return s ? (lang === 'ar' ? s.name_ar : s.name_en) : id
-                      })
-                      .join(' · ') || (lang === 'ar' ? 'لا يوجد' : 'None')
-                  }
-                />
-                <Row
-                  label={lang === 'ar' ? 'التقدير' : 'Estimated Total'}
-                  value={formatOmr(price.estimatedTotal, lang)}
-                  strong
-                />
-              </dl>
-              <p className="mt-4 text-xs text-muted-foreground">
-                {lang === 'ar'
-                  ? 'السعر النهائي قد يختلف حسب الموقع والتوفر والخدمات المختارة.'
-                  : 'Final price may vary depending on location, availability and selected services.'}
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Button type="button" variant="outline" className="rounded-full" onClick={() => goStep(0)}>
-                  {lang === 'ar' ? 'عدّل التجربة' : 'Edit Experience'}
-                </Button>
-                <Button type="button" className="rounded-full" onClick={goToRequest}>
-                  {lang === 'ar' ? 'متابعة لإرسال الطلب' : 'Continue to request'}
-                </Button>
-              </div>
-            </StepShell>
+                  </div>
+                )
+              })}
+            </div>
           )}
 
           {stepId === 'request' && (
-            <StepShell
-              compact
-              title={lang === 'ar' ? 'الموعد والموقع وإرسال الطلب' : 'Date, location & request'}
-            >
-              <p className="mb-2.5 text-xs text-muted-foreground">
-                {lang === 'ar'
-                  ? 'الموعد والموقع وبيانات التواصل في صفحة واحدة.'
-                  : 'Date, location, and contact details on one page.'}
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label htmlFor="date" className="text-xs">{lang === 'ar' ? 'التاريخ' : 'Date'}</Label>
-                  <Input
-                    id="date"
-                    type="date"
-                    min={today}
-                    value={draft.date}
-                    onChange={(e) => update({ date: e.target.value })}
-                    className="mt-1 h-9 text-sm"
+            <div className="space-y-6">
+              <div className="rounded-xl bg-secondary/40 p-4">
+                <dl className="space-y-2 text-[0.95rem]">
+                  <Row label={isAr ? 'الضيوف' : 'Guests'} value={String(draft.guests)} />
+                  <Row
+                    label={isAr ? 'الموعد' : 'When'}
+                    value={[draft.date, timeLabel].filter(Boolean).join(' · ') || '—'}
                   />
-                </div>
-                <div>
-                  <Label htmlFor="time" className="text-xs">{lang === 'ar' ? 'الوقت' : 'Time'}</Label>
-                  <select
-                    id="time"
-                    value={draft.time}
-                    onChange={(e) => update({ time: e.target.value })}
-                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
-                  >
-                    <option value="">{lang === 'ar' ? 'اختر الوقت' : 'Select time'}</option>
-                    {PREFERRED_TIMES.map((arTime, i) => (
-                      <option key={arTime} value={arTime}>
-                        {times[i]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="location" className="text-xs">{lang === 'ar' ? 'الموقع' : 'Location'}</Label>
-                  <Input
-                    id="location"
-                    value={draft.location}
-                    onChange={(e) => {
-                      update({ location: e.target.value })
-                      if (!contactAddress || contactAddress === draft.location) {
-                        setContactAddress(e.target.value)
-                      }
-                    }}
-                    placeholder={lang === 'ar' ? 'مسقط، بوشر…' : 'Muscat, Bawshar…'}
-                    className="mt-1 h-9 text-sm"
+                  <Row
+                    label={isAr ? 'المكان' : 'Where'}
+                    value={[areaLabel, draft.location, venueLabel].filter(Boolean).join(' · ')}
                   />
+                  {extras.length ? <Row label={isAr ? 'إضافات' : 'Extras'} value={extras.join(' · ')} /> : null}
+                </dl>
+                <button
+                  type="button"
+                  onClick={() => goStep(0)}
+                  className="mt-2 min-h-11 font-semibold text-brand-palm underline underline-offset-4"
+                >
+                  {isAr ? 'تعديل التفاصيل' : 'Edit details'}
+                </button>
+                <div className="mt-2 border-t border-[var(--line)] pt-4 lg:hidden">
+                  <PricePanel price={price} lang={lang} />
                 </div>
-                <div>
-                  <Label htmlFor="contact-area" className="text-xs">{t('booking.area')}</Label>
-                  <select
-                    id="contact-area"
-                    value={contactArea}
-                    onChange={(e) => setContactArea(e.target.value)}
-                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
-                  >
-                    <option value="">{lang === 'ar' ? 'اختر المنطقة' : 'Select area'}</option>
-                    {MUSCAT_AREAS.map((arArea, i) => (
-                      <option key={arArea} value={arArea}>
-                        {areas[i]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="col-span-2 flex flex-wrap gap-1.5">
-                  {VENUES.map((v) => (
-                    <Choice
-                      key={v.id}
-                      compact
-                      active={draft.venueType === v.id}
-                      onClick={() => update({ venueType: v.id })}
-                      label={lang === 'ar' ? v.ar : v.en}
-                    />
-                  ))}
-                </div>
-                <div>
-                  <Label htmlFor="contact-name" className="text-xs">{t('booking.name')}</Label>
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field id="name" label={isAr ? 'اسمك أو اسم الجهة' : 'Your name or organization'} error={errors.name}>
                   <Input
-                    id="contact-name"
+                    id="name"
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
-                    className="mt-1 h-9 text-sm"
+                    autoComplete="name"
+                    aria-invalid={Boolean(errors.name)}
+                    className={fieldClass}
                   />
-                </div>
+                </Field>
                 <div>
-                  <OmanPhoneInput
-                    compact
-                    value={contactPhone}
-                    onChange={setContactPhone}
-                    label={t('booking.phone')}
-                  />
+                  <OmanPhoneInput value={contactPhone} onChange={setContactPhone} label={t('booking.phone')} />
+                  {errors.phone ? <p className="mt-1 text-sm text-destructive">{errors.phone}</p> : null}
                 </div>
-                <div className="col-span-2">
-                  <Label htmlFor="contact-email" className="text-xs">{t('booking.email')}</Label>
+                <Field id="contact-email" label={t('booking.email')} className="sm:col-span-2">
                   <Input
                     id="contact-email"
                     type="email"
+                    autoComplete="email"
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
-                    className="mt-1 h-9 text-sm"
+                    className={fieldClass}
                   />
-                </div>
-                <div className="col-span-2">
-                  <Label htmlFor="contact-notes" className="text-xs">{t('booking.notes')}</Label>
+                </Field>
+                <Field
+                  id="contact-notes"
+                  label={isAr ? 'ملاحظات (اختياري)' : 'Notes (optional)'}
+                  className="sm:col-span-2"
+                >
                   <Textarea
                     id="contact-notes"
                     value={contactNotes}
                     onChange={(e) => setContactNotes(e.target.value)}
-                    className="mt-1 min-h-12 text-sm"
+                    placeholder={isAr ? 'حساسية من طعام، طلب خاص…' : 'Allergies, special requests…'}
+                    className="mt-1.5 min-h-20 text-base"
                   />
-                </div>
+                </Field>
               </div>
               {isTurnstileConfigured() && (
-                <div className="mt-3">
-                  <TurnstileWidget action="experience-request" onToken={setTurnstileToken} />
-                </div>
+                <TurnstileWidget action="experience-request" onToken={setTurnstileToken} />
               )}
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full"
-                  onClick={() => goStep(REVIEW_STEP)}
-                  disabled={submitting}
-                >
-                  {lang === 'ar' ? 'رجوع للمراجعة' : 'Back to review'}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="rounded-full"
-                  onClick={submitRequest}
-                  disabled={submitting}
-                >
-                  {submitting && <Loader2 className="me-2 size-4 animate-spin" />}
-                  {lang === 'ar' ? 'إرسال الطلب' : 'Submit request'}
-                </Button>
-              </div>
-            </StepShell>
+              <p className="rounded-xl bg-brand-sand/20 px-4 py-3 text-sm leading-relaxed">
+                {isAr
+                  ? 'لا تدفع الآن. نراجع الطلب مع الشركة ونؤكد لك السعر النهائي، ثم تدفع.'
+                  : 'Nothing to pay now. We review the request with the company, confirm the final price, then you pay.'}
+              </p>
+            </div>
           )}
 
-          <div className="mt-8 hidden items-center justify-between gap-3 border-t border-border pt-5 sm:flex">
-            <Button type="button" variant="ghost" disabled={step === 0 || submitting} onClick={back} className="rounded-full">
-              {lang === 'ar' ? 'السابق' : 'Back'}
-            </Button>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => persist()} className="rounded-full" disabled={submitting}>
-                {lang === 'ar' ? 'احفظ تجربتي' : 'Save My Experience'}
+          <div className="mt-8 hidden items-center justify-between gap-3 border-t border-[var(--line)] pt-5 md:flex">
+            {step > 0 ? (
+              <Button type="button" variant="ghost" disabled={submitting} onClick={back}>
+                {isAr ? 'رجوع' : 'Back'}
               </Button>
-              {step < REVIEW_STEP && (
-                <Button type="button" onClick={next} className="rounded-full">
-                  {lang === 'ar' ? 'متابعة التخطيط' : 'Continue Planning'}
-                </Button>
-              )}
-              {step === REVIEW_STEP && (
-                <Button type="button" onClick={goToRequest} className="rounded-full">
-                  {lang === 'ar' ? 'متابعة لإرسال الطلب' : 'Continue to request'}
-                </Button>
-              )}
-              {step === REQUEST_STEP && (
-                <Button type="button" onClick={submitRequest} className="rounded-full" disabled={submitting}>
-                  {submitting && <Loader2 className="me-2 size-4 animate-spin" />}
-                  {lang === 'ar' ? 'إرسال الطلب' : 'Submit request'}
-                </Button>
-              )}
-            </div>
+            ) : (
+              <span />
+            )}
+            <Button
+              type="button"
+              size="lg"
+              onClick={stepId === 'request' ? submitRequest : next}
+              disabled={submitting}
+              className="min-w-40"
+            >
+              {submitting && <Loader2 className="size-4 animate-spin" />}
+              {stepId === 'request' ? submitLabel : nextLabel}
+            </Button>
           </div>
         </div>
 
         <aside className="hidden lg:block">
-          <div className="sticky top-24 space-y-4 rounded-2xl border border-border bg-card p-5">
-            <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
-              <Image src={pkg.cover_image || '/images/brand/package-cover.webp'} alt="" fill className="object-cover" sizes="320px" />
-            </div>
+          <div className="sticky top-28 rounded-2xl border border-[var(--line)] bg-white p-5">
             <PricePanel price={price} lang={lang} />
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              {lang === 'ar'
-                ? 'السعر النهائي قد يختلف حسب الموقع والتوفر والخدمات المختارة.'
-                : 'Final price may vary depending on location, availability and selected services.'}
+            <p className="mt-3 text-sm leading-relaxed text-[var(--ink-muted)]">
+              {isAr ? 'نؤكد لك السعر النهائي قبل الدفع.' : 'We confirm the final price before you pay.'}
             </p>
-            <Button
-              render={<Link href={`/packages/${pkg.slug}`} />}
-              nativeButton={false}
-              variant="outline"
-              className="h-10 w-full rounded-full"
-            >
-              {lang === 'ar' ? 'تفاصيل الباقة' : 'Package details'}
-            </Button>
           </div>
         </aside>
       </div>
 
-      {/* Mobile sticky summary */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+      {/* Phone order bar */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted-foreground">{lang === 'ar' ? 'التقدير' : 'Estimated'}</p>
-            <p className="font-ios text-lg font-semibold tabular-nums">
+            <p className="text-xs text-[var(--ink-soft)]">{isAr ? 'الإجمالي المتوقع' : 'Expected total'}</p>
+            <p className="font-ios text-xl font-semibold tabular-nums text-brand-palm">
               {formatOmr(price.estimatedTotal, lang)}
             </p>
           </div>
-          {step < REVIEW_STEP ? (
-            <Button type="button" onClick={next} className="h-11 rounded-full px-5">
-              {lang === 'ar' ? 'متابعة' : 'Continue'}
+          {step > 0 ? (
+            <Button type="button" variant="outline" onClick={back} disabled={submitting} className="h-12">
+              {isAr ? 'رجوع' : 'Back'}
             </Button>
-          ) : step === REVIEW_STEP ? (
-            <Button type="button" onClick={goToRequest} className="h-11 rounded-full px-5">
-              {lang === 'ar' ? 'الطلب' : 'Request'}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              onClick={submitRequest}
-              className="h-11 rounded-full px-5"
-              disabled={submitting}
-            >
-              {submitting && <Loader2 className="me-2 size-4 animate-spin" />}
-              {lang === 'ar' ? 'إرسال' : 'Submit'}
-            </Button>
-          )}
+          ) : null}
+          <Button
+            type="button"
+            onClick={stepId === 'request' ? submitRequest : next}
+            disabled={submitting}
+            className="h-12 px-6"
+          >
+            {submitting && <Loader2 className="size-4 animate-spin" />}
+            {stepId === 'request' ? submitLabel : nextLabel}
+          </Button>
         </div>
       </div>
 
@@ -878,69 +796,37 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
   )
 }
 
-function StepShell({
-  title,
+function Field({
+  id,
+  label,
+  error,
+  className,
   children,
-  compact,
 }: {
-  title: string
+  id: string
+  label: string
+  error?: string
+  className?: string
   children: React.ReactNode
-  compact?: boolean
 }) {
   return (
-    <div>
-      <h2
-        className={cn(
-          'font-ios font-semibold tracking-tight',
-          compact ? 'mb-2 text-base' : 'mb-5 text-xl',
-        )}
-      >
-        {title}
-      </h2>
+    <div className={className}>
+      <Label htmlFor={id}>{label}</Label>
       {children}
+      {error ? (
+        <p role="alert" className="mt-1 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }
 
-function Choice({
-  active,
-  onClick,
-  label,
-  compact,
-}: {
-  active: boolean
-  onClick: () => void
-  label: string
-  compact?: boolean
-}) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'border text-start font-medium transition',
-        compact ? 'rounded-full px-2.5 py-1 text-xs' : 'rounded-xl px-4 py-3 text-sm',
-        active ? 'border-brand-sand bg-brand-sand/15 text-brand-palm' : 'border-border hover:border-brand-sand/40',
-      )}
-    >
-      {label}
-    </button>
-  )
-}
-
-function Row({
-  label,
-  value,
-  strong,
-}: {
-  label: string
-  value: string
-  strong?: boolean
-}) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-border/60 pb-2">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className={cn('text-end', strong && 'font-ios text-base font-semibold text-primary')}>{value}</dd>
+    <div className="flex items-start justify-between gap-4">
+      <dt className="shrink-0 text-[var(--ink-soft)]">{label}</dt>
+      <dd className="text-end font-medium">{value}</dd>
     </div>
   )
 }
@@ -957,7 +843,7 @@ function PricePanel({
       <p className="font-ios text-base font-semibold">{lang === 'ar' ? 'ملخص السعر' : 'Price summary'}</p>
       <Line label={lang === 'ar' ? 'الباقة' : 'Package'} value={formatOmr(price.packageBase, lang)} />
       {price.guestsExtra > 0 && (
-        <Line label={lang === 'ar' ? 'الضيوف الإضافيون' : 'Extra guests'} value={`+ ${formatOmr(price.guestsExtra, lang)}`} />
+        <Line label={lang === 'ar' ? 'ضيوف إضافيون' : 'Extra guests'} value={`+ ${formatOmr(price.guestsExtra, lang)}`} />
       )}
       {price.services > 0 && (
         <Line label={lang === 'ar' ? 'خدمات إضافية' : 'Additional services'} value={`+ ${formatOmr(price.services, lang)}`} />
@@ -969,10 +855,10 @@ function PricePanel({
         <Line label={lang === 'ar' ? 'الطاقم' : 'Staff'} value={`+ ${formatOmr(price.staff, lang)}`} />
       )}
       {price.location > 0 && (
-        <Line label={lang === 'ar' ? 'الموقع / التوصيل' : 'Location / delivery'} value={`+ ${formatOmr(price.location, lang)}`} />
+        <Line label={lang === 'ar' ? 'نوع المكان' : 'Type of place'} value={`+ ${formatOmr(price.location, lang)}`} />
       )}
       <div className="flex justify-between border-t border-border pt-2 font-ios text-lg font-semibold">
-        <span>{lang === 'ar' ? 'التقدير' : 'Estimated Total'}</span>
+        <span>{lang === 'ar' ? 'الإجمالي المتوقع' : 'Expected total'}</span>
         <span className="text-primary">{formatOmr(price.estimatedTotal, lang)}</span>
       </div>
     </div>

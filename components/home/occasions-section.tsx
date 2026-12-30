@@ -1,46 +1,62 @@
 'use client'
 
-import { Building2, Landmark, PartyPopper, Users } from 'lucide-react'
+import Image from 'next/image'
+import Link from 'next/link'
 import { useLanguage } from '@/components/language-provider'
+import { OCCASION_GROUPS, type OccasionGroupId } from '@/lib/packages/display'
 
-const items = [
-  { icon: Landmark, titleKey: 'occasions.gov.title' as const, descKey: 'occasions.gov.desc' as const },
-  { icon: Building2, titleKey: 'occasions.corp.title' as const, descKey: 'occasions.corp.desc' as const },
-  { icon: PartyPopper, titleKey: 'occasions.private.title' as const, descKey: 'occasions.private.desc' as const },
-  { icon: Users, titleKey: 'occasions.large.title' as const, descKey: 'occasions.large.desc' as const },
-]
+const DETAILS: Record<OccasionGroupId, { image: string; ar: string; en: string }> = {
+  work: {
+    image: '/images/brand/story/business.webp',
+    ar: 'اجتماعات الشركات والجهات الحكومية والتدريب.',
+    en: 'Company and government meetings, and training days.',
+  },
+  private: {
+    image: '/images/brand/story/individuals.webp',
+    ar: 'تجمع عائلي، تخرج، استقبال ضيوف أو احتفال.',
+    en: 'Family gatherings, graduations, receptions and parties.',
+  },
+  opening: {
+    image: '/images/brand/story/government.webp',
+    ar: 'افتتاح مكتب أو محل، حفل استقبال أو فعالية.',
+    en: 'Office or shop openings, receptions and events.',
+  },
+}
 
 export function OccasionsSection() {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
 
   return (
-    <section id="occasions" className="scroll-mt-20 border-t border-border bg-secondary/25 py-16 sm:py-20">
+    <section id="occasions" className="scroll-mt-24 border-t border-border py-10 sm:py-14">
       <div className="site-container">
-        <div className="mb-12 max-w-2xl text-start">
-          <p className="brand-kicker mb-3">Occasions</p>
-          <h2 className="font-ios text-3xl font-semibold tracking-tight sm:text-4xl">{t('occasions.title')}</h2>
-        </div>
-
-        <div className="grid gap-10 sm:grid-cols-2">
-          {items.map((item) => {
-            const Icon = item.icon
-            return (
-              <div
-                key={item.titleKey}
-                className="flex gap-4 border-b border-border/70 pb-8 last:border-0 sm:last:border-b"
-              >
-                <span className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-full border border-brand-sand/30 bg-brand-sand/10 text-brand-palm">
-                  <Icon className="size-5" strokeWidth={1.75} />
+        <h2 className="font-ios text-2xl font-semibold tracking-tight sm:text-3xl">{t('occasions.title')}</h2>
+        <div className="mt-5 grid gap-3 md:grid-cols-3 md:gap-5">
+          {OCCASION_GROUPS.map((group) => (
+            <Link
+              key={group.id}
+              href={`/packages?occasion=${group.id}`}
+              className="group flex overflow-hidden rounded-2xl border border-[var(--line)] bg-white transition hover:border-brand-palm/40 active:scale-[0.99] md:flex-col"
+            >
+              <span className="relative w-28 shrink-0 md:h-40 md:w-full">
+                <Image
+                  src={DETAILS[group.id].image}
+                  alt=""
+                  fill
+                  sizes="(max-width: 768px) 112px, 360px"
+                  className="object-cover"
+                />
+              </span>
+              <span className="min-w-0 p-4">
+                <span className="block font-ios text-lg font-semibold text-brand-palm">{group[lang]}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-[var(--ink-soft)]">
+                  {DETAILS[group.id][lang]}
                 </span>
-                <div>
-                  <h3 className="font-ios text-lg font-semibold tracking-tight">{t(item.titleKey)}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-[0.95rem]">
-                    {t(item.descKey)}
-                  </p>
-                </div>
-              </div>
-            )
-          })}
+                <span className="mt-2 block text-sm font-semibold text-brand-palm underline-offset-4 group-hover:underline">
+                  {lang === 'ar' ? 'شاهد الباقات' : 'See packages'}
+                </span>
+              </span>
+            </Link>
+          ))}
         </div>
       </div>
     </section>

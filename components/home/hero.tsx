@@ -5,30 +5,34 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/components/language-provider'
 import { HeroStage } from '@/components/home/hero-stage'
+import { formatOmr } from '@/lib/experience/pricing'
 import { cn } from '@/lib/utils'
 
-export function Hero() {
+export type HeroFacts = { packageCount: number; fromPrice: number }
+
+export function Hero({ facts }: { facts?: HeroFacts | null }) {
   const { t, dir, lang } = useLanguage()
   const isRtl = dir === 'rtl'
   const Chevron = isRtl ? ChevronLeft : ChevronRight
 
   return (
-    <section className="relative flex min-h-[min(100svh,52rem)] flex-col justify-end overflow-x-hidden bg-[#1c0c1c]">
+    <section className="relative flex min-h-[min(82svh,46rem)] flex-col justify-end overflow-x-hidden bg-[#1c0c1c]">
       <HeroStage alt={t('hero.imageAlt')} />
 
       <div
         className={cn(
           'pointer-events-none absolute inset-0 z-[2]',
           isRtl
-            ? 'bg-[linear-gradient(270deg,rgba(28,12,28,0.78)_0%,rgba(42,18,42,0.52)_34%,rgba(42,18,42,0.16)_62%,transparent_84%)]'
-            : 'bg-[linear-gradient(90deg,rgba(28,12,28,0.78)_0%,rgba(42,18,42,0.52)_34%,rgba(42,18,42,0.16)_62%,transparent_84%)]',
+            ? 'bg-[linear-gradient(270deg,rgba(28,12,28,0.92)_0%,rgba(28,12,28,0.82)_38%,rgba(42,18,42,0.35)_62%,transparent_84%)]'
+            : 'bg-[linear-gradient(90deg,rgba(28,12,28,0.92)_0%,rgba(28,12,28,0.82)_38%,rgba(42,18,42,0.35)_62%,transparent_84%)]',
         )}
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-28 bg-gradient-to-t from-[#1c0c1c]/55 to-transparent" />
+      {/* Phones: text sits over the whole photo, so darken all of it */}
+      <div className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-[#1c0c1c]/90 via-[#1c0c1c]/70 to-[#1c0c1c]/35 lg:hidden" />
 
-      <div className="site-container relative z-[3] flex min-h-[min(100svh,52rem)] items-end pb-24 pt-28 sm:pb-20 sm:pt-32 lg:items-center lg:pb-28 lg:pt-28">
-        <div className="w-full max-w-xl space-y-6 text-start ps-[4.75rem] sm:space-y-7 lg:ps-0">
-          <p className="animate-[fade-up_0.7s_ease-out_both] font-ios text-[0.72rem] font-medium uppercase tracking-[0.28em] text-[#c9a86c] sm:text-xs">
+      <div className="site-container relative z-[3] flex min-h-[min(82svh,46rem)] items-end pb-10 pt-16 sm:pb-16 sm:pt-24 lg:items-center lg:py-20">
+        <div className="w-full max-w-xl space-y-5 text-start sm:space-y-6">
+          <p className="animate-[fade-up_0.7s_ease-out_both] font-ios text-sm font-semibold text-[#e6cb95] sm:text-base">
             {t('hero.eyebrow')}
           </p>
 
@@ -43,11 +47,11 @@ export function Hero() {
             {t('hero.title')}
           </h1>
 
-          <p className="animate-[fade-up_0.75s_ease-out_0.08s_both] max-w-lg text-[0.98rem] leading-relaxed text-white/88 sm:text-[1.05rem]">
+          <p className="animate-[fade-up_0.75s_ease-out_0.08s_both] max-w-lg text-[0.98rem] leading-relaxed text-white/92 sm:text-[1.05rem]">
             {t('hero.desc')}
           </p>
 
-          <div className="flex animate-[fade-up_0.75s_ease-out_0.12s_both] flex-col gap-3 max-md:mb-16 sm:flex-row sm:items-center sm:justify-start">
+          <div className="flex animate-[fade-up_0.75s_ease-out_0.12s_both] flex-col gap-3 sm:flex-row sm:items-center sm:justify-start">
             <Button
               render={<Link href="/packages" />}
               nativeButton={false}
@@ -67,6 +71,14 @@ export function Hero() {
               {t('hero.ctaSecondary')}
             </Button>
           </div>
+
+          {facts ? (
+            <p className="text-sm font-medium text-white/85">
+              {lang === 'ar'
+                ? `${facts.packageCount} باقة متاحة الآن · الأسعار تبدأ من ${formatOmr(facts.fromPrice, lang)}`
+                : `${facts.packageCount} packages available · prices from ${formatOmr(facts.fromPrice, lang)}`}
+            </p>
+          ) : null}
         </div>
       </div>
     </section>

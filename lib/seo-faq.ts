@@ -35,9 +35,9 @@ export const SEO_FAQS: FaqItem[] = [
     questionAr: 'هل أحتاج حساب لإرسال طلب؟',
     questionEn: 'Do I need an account to submit a request?',
     answerAr:
-      'يمكنك بدء الطلب بسهولة. لتأكيد الطلب ومتابعته يُفضّل تسجيل الدخول عبر البريد أو الجوال.',
+      'نعم، تسجيل دخول سريع عبر Google أو البريد قبل إرسال الطلب، بدون كلمة مرور. تصفّح الباقات والأسعار لا يحتاج حسابًا.',
     answerEn:
-      'You can start a request easily. To confirm and track it, signing in with email or phone is recommended.',
+      'Yes, a quick sign-in with Google or email before you send the request, with no password. Browsing packages and prices needs no account.',
   },
   {
     questionAr: 'ماذا يحدث بعد إرسال الطلب؟',

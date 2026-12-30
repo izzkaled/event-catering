@@ -1,15 +1,32 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, ne, notInArray } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { admin_notifications, orders } from '@/lib/db/schema'
 import { calcCommissionBreakdown } from '@/lib/constants'
+import { getPaymobCurrency, omrToPaymobAmount } from '@/lib/paymob/client'
 import { triggerOrderConfirmation } from '@/lib/security/trigger-confirmation'
 import type { PaymentChannel } from '@/lib/paymob/payment-channel'
 
-/** Mark order paid after successful Paymob payment. Idempotent. */
+/** States where the money already arrived: a repeated callback must never reopen or overwrite them. */
+export const SETTLED_PAYMENT_STATUSES = ['paid', 'refunded', 'partially_refunded']
+
+/** Record a payment that needs a person to look at it. Skips repeats caused by webhook retries. */
+async function flagPaymentForReview(message: string, orderId: string | null) {
+  const [existing] = await db
+    .select({ id: admin_notifications.id })
+    .from(admin_notifications)
+    .where(eq(admin_notifications.message, message))
+    .limit(1)
+  if (!existing) await db.insert(admin_notifications).values({ order_id: orderId, message })
+}
+
+/** Mark order paid after successful Paymob payment. Idempotent. Throws only on retryable errors. */
 export async function fulfillPaymobOrder(opts: {
   orderId?: string
   orderNumber?: string
   transactionId: string
+  /** Amount actually paid, in Paymob minor units, from the HMAC-signed callback. */
+  amountMinor: number
+  currency: string
   intentionId?: string | null
   paymentChannel?: PaymentChannel | null
   cardLast4?: string | null
@@ -25,7 +42,26 @@ export async function fulfillPaymobOrder(opts: {
       : []
 
   if (!order) {
+    await flagPaymentForReview(
+      `⚠️ دفعة Paymob بدون طلب مطابق (${opts.orderNumber ?? opts.orderId ?? '-'}) — العملية ${opts.transactionId}`,
+      null,
+    )
     return { ok: false, reason: 'Order not found' }
+  }
+
+  // The order number in the callback is not covered by Paymob's HMAC, so one real payment
+  // must not be able to settle a second order.
+  const [reused] = await db
+    .select({ order_number: orders.order_number })
+    .from(orders)
+    .where(and(eq(orders.paymob_transaction_id, opts.transactionId), ne(orders.id, order.id)))
+    .limit(1)
+  if (reused) {
+    await flagPaymentForReview(
+      `⚠️ عملية Paymob ${opts.transactionId} مستخدمة في الطلب ${reused.order_number} — لم يتم اعتمادها للطلب ${order.order_number}`,
+      order.id,
+    )
+    return { ok: false, reason: 'Transaction already used for another order' }
   }
 
   const channel = opts.paymentChannel || order.payment_channel || 'paymob'
@@ -59,8 +95,25 @@ export async function fulfillPaymobOrder(opts: {
     }
     return { ok: true, orderNumber: order.order_number }
   }
+  if (SETTLED_PAYMENT_STATUSES.includes(order.payment_status)) {
+    return { ok: true, orderNumber: order.order_number }
+  }
 
-  await db
+  const expectedMinor = omrToPaymobAmount(order.price_omr)
+  if (
+    expectedMinor <= 0 ||
+    opts.amountMinor !== expectedMinor ||
+    opts.currency.toUpperCase() !== getPaymobCurrency()
+  ) {
+    await flagPaymentForReview(
+      `⚠️ مبلغ Paymob لا يطابق الطلب ${order.order_number}: المدفوع ${opts.amountMinor} ${opts.currency} والمطلوب ${expectedMinor} ${getPaymobCurrency()} (بأصغر وحدة) — العملية ${opts.transactionId}`,
+      order.id,
+    )
+    return { ok: false, reason: 'Amount mismatch' }
+  }
+
+  const wasCancelled = order.status === 'cancelled'
+  const [updated] = await db
     .update(orders)
     .set({
       payment_status: 'paid',
@@ -73,10 +126,24 @@ export async function fulfillPaymobOrder(opts: {
       paymob_intention_id: opts.intentionId ?? order.paymob_intention_id,
       payment_reference: opts.transactionId,
       paid_at: new Date(),
-      status: 'confirmed',
+      // Money for a cancelled order is recorded, but only an admin may reopen the order.
+      ...(wasCancelled ? {} : { status: 'confirmed' }),
       updated_at: new Date(),
     })
-    .where(eq(orders.id, order.id))
+    .where(
+      and(eq(orders.id, order.id), notInArray(orders.payment_status, SETTLED_PAYMENT_STATUSES)),
+    )
+    .returning({ id: orders.id })
+  // Another copy of the same callback got here first and already sent the notifications.
+  if (!updated) return { ok: true, orderNumber: order.order_number }
+
+  if (wasCancelled) {
+    await flagPaymentForReview(
+      `⚠️ وصل دفع لطلب ملغي ${order.order_number} — يحتاج استرداد أو إعادة تأكيد`,
+      order.id,
+    )
+    return { ok: true, orderNumber: order.order_number }
+  }
 
   await db.insert(admin_notifications).values({
     order_id: order.id,

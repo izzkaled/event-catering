@@ -7,6 +7,8 @@ type SessionPayload = {
   v: 1
   uid: string
   role: 'user' | 'admin'
+  /** Phone number proven by OTP at login. Never read this from the editable profile. */
+  phone?: string
   exp: number
 }
 
@@ -41,11 +43,16 @@ async function sign(data: string): Promise<string> {
   return toBase64Url(new Uint8Array(signature))
 }
 
-export async function createSessionToken(userId: string, role: 'user' | 'admin'): Promise<string> {
+export async function createSessionToken(
+  userId: string,
+  role: 'user' | 'admin',
+  verifiedPhone: string,
+): Promise<string> {
   const payload: SessionPayload = {
     v: 1,
     uid: userId,
     role,
+    phone: verifiedPhone,
     exp: Date.now() + SESSION_MAX_AGE * 1000,
   }
   const encoded = toBase64Url(enc.encode(JSON.stringify(payload)))

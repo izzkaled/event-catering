@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { auth } from '@/lib/neon-auth'
 import { USER_SESSION_COOKIE, verifySessionToken } from '@/lib/auth/session'
+import { isPhoneLoginEnabled } from '@/lib/auth/phone-login'
 import { requireCloudflareProxy } from '@/lib/cloudflare/proxy'
 
 const neonMiddleware = auth.middleware({ loginUrl: '/auth/login' })
@@ -9,7 +10,9 @@ const neonMiddleware = auth.middleware({ loginUrl: '/auth/login' })
 export async function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl
   const hasOAuthVerifier = searchParams.has('neon_auth_session_verifier')
-  const phoneToken = request.cookies.get(USER_SESSION_COOKIE)?.value
+  const phoneToken = isPhoneLoginEnabled()
+    ? request.cookies.get(USER_SESSION_COOKIE)?.value
+    : undefined
   const phoneSession = phoneToken ? await verifySessionToken(phoneToken) : null
 
   if (

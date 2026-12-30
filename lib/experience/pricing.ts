@@ -1,6 +1,11 @@
 import { getServiceById } from '@/lib/experience/catalog'
 import type { CatalogService, ExperiencePackage, PriceBreakdown, VenueType } from '@/lib/experience/types'
 
+/** Largest guest count that can be ordered online for a package (shared with the builder UI). */
+export function maxOrderGuests(pkg: Pick<ExperiencePackage, 'max_guests'>): number {
+  return Math.max(pkg.max_guests, 500)
+}
+
 /** Line total for one service given guest count. */
 export function serviceLineTotal(
   service: Pick<CatalogService, 'price_omr' | 'pricing_model'>,

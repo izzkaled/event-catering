@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
-import { eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { admin_notifications, orders, packages } from '@/lib/db/schema'
+import { admin_notifications, orders } from '@/lib/db/schema'
 import { OMAN_PHONE_REGEX, normalizePhone } from '@/lib/constants'
 import { getSessionUser } from '@/lib/auth/get-session-user'
 import { safeSyncProfileFromOrder } from '@/lib/auth/profile-update'
@@ -9,9 +9,19 @@ import { validateOrderPayload } from '@/lib/security/order-validation'
 import { getClientIp, limitRequest } from '@/lib/auth/rate-limit'
 import { requireTurnstile } from '@/lib/cloudflare/turnstile'
 import { isPaymobEnabled } from '@/lib/paymob/client'
+import { resolveServicesForPackage } from '@/lib/experience/service-catalog'
+import {
+  getActiveServices,
+  getPackageWithServices,
+  toExperiencePackage,
+} from '@/lib/packages/storefront'
 import { triggerOrderConfirmation } from '@/lib/security/trigger-confirmation'
 
 export const dynamic = 'force-dynamic'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Any constant works; it only has to be the same for every order insert. */
+const ORDER_NUMBER_LOCK = 48203115
 
 export async function POST(request: Request) {
   try {
@@ -36,13 +46,17 @@ export async function POST(request: Request) {
     if (turnstileDenied) return turnstileDenied
 
     const packageId = String(body.package_id ?? '')
-    const [pkg] = packageId
-      ? await db.select().from(packages).where(eq(packages.id, packageId)).limit(1)
-      : [undefined]
+    const [row, dbServices] = UUID.test(packageId)
+      ? await Promise.all([getPackageWithServices(packageId), getActiveServices()])
+      : [null, []]
+    const pkg = row ? toExperiencePackage(row, row.services) : null
+    // Same catalog the builder page prices from, so both sides reach the same total.
+    const services = pkg ? resolveServicesForPackage(dbServices, pkg) : []
 
-    const validated = validateOrderPayload(body, pkg)
+    const validated = validateOrderPayload(body, pkg, services)
     if (!validated.ok) {
-      return NextResponse.json({ error: validated.error }, { status: 400 })
+      const { ok: _ok, ...problem } = validated
+      return NextResponse.json(problem, { status: problem.code === 'PRICE_CHANGED' ? 409 : 400 })
     }
 
     const phoneDigits = validated.data.customer_phone.replace(/\D/g, '')
@@ -52,50 +66,50 @@ export async function POST(request: Request) {
 
     const paymobEnabled = isPaymobEnabled()
 
-    // Retry on order_number unique collision (two orders arriving at once).
-    let order: typeof orders.$inferSelect | undefined
-    for (let attempt = 0; attempt < 3 && !order; attempt++) {
-      const [{ count }] = await db.select({ count: sql<number>`count(*)` }).from(orders)
-      const nextNum = Number(count ?? 0) + 1 + attempt
-      const orderNumber = `EVT-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`
-
-      try {
-        ;[order] = await db
-          .insert(orders)
-          .values({
-            order_number: orderNumber,
-            user_id: sessionUser.profileId,
-            customer_name: validated.data.customer_name,
-            customer_phone: normalizePhone(phoneDigits),
-            customer_email: validated.data.customer_email,
-            customer_address: validated.data.customer_address,
-            customer_area: validated.data.customer_area,
-            notes: validated.data.notes,
-            package_id: validated.data.package_id,
-            package_name_ar: pkg?.name_ar ?? null,
-            package_name_en: pkg?.name_en ?? null,
-            hours_per_visit: validated.data.hours_per_visit,
-            visits_per_week: validated.data.visits_per_week,
-            visits_per_month: validated.data.visits_per_month,
-            price_omr: validated.data.price_omr,
-            commission_omr: validated.data.commission_omr,
-            net_revenue_omr: validated.data.net_revenue_omr,
-            start_date: validated.data.start_date,
-            end_date: validated.data.end_date,
-            preferred_time: validated.data.preferred_time,
-            preferred_days: validated.data.preferred_days,
-            status: 'pending',
-            payment_method: paymobEnabled ? 'paymob' : 'bank_transfer',
-            payment_status: 'unpaid',
-            payment_reference: orderNumber,
-          })
-          .returning()
-      } catch (e) {
-        const isUniqueViolation =
-          e instanceof Error && /orders_order_number|duplicate key/i.test(e.message)
-        if (!isUniqueViolation || attempt === 2) throw e
-      }
-    }
+    // Next free number of the year, e.g. EVT-2026-0006. Both statements run in one transaction:
+    // the lock makes simultaneous orders take turns, so two of them can't get the same number.
+    const prefix = `EVT-${new Date().getFullYear()}-`
+    const orderNumber = sql<string>`${prefix}::text || (
+      SELECT lpad(n::text, greatest(4, length(n::text)), '0')
+      FROM (
+        SELECT coalesce(max(substring(order_number FROM ${prefix.length + 1}::int)::int), 0) + 1 AS n
+        FROM orders
+        WHERE order_number ~ ${`^${prefix}[0-9]{1,9}$`}::text
+      ) next_number
+    )`
+    const [, [order]] = await db.batch([
+      db.execute(sql`SELECT pg_advisory_xact_lock(${ORDER_NUMBER_LOCK}::bigint)`),
+      db
+        .insert(orders)
+        .values({
+          order_number: orderNumber,
+          user_id: sessionUser.profileId,
+          customer_name: validated.data.customer_name,
+          customer_phone: normalizePhone(phoneDigits),
+          customer_email: validated.data.customer_email,
+          customer_address: validated.data.customer_address,
+          customer_area: validated.data.customer_area,
+          notes: validated.data.notes,
+          package_id: validated.data.package_id,
+          package_name_ar: pkg?.name_ar ?? null,
+          package_name_en: pkg?.name_en ?? null,
+          hours_per_visit: validated.data.hours_per_visit,
+          visits_per_week: validated.data.visits_per_week,
+          visits_per_month: validated.data.visits_per_month,
+          price_omr: validated.data.price_omr,
+          commission_omr: validated.data.commission_omr,
+          net_revenue_omr: validated.data.net_revenue_omr,
+          start_date: validated.data.start_date,
+          end_date: validated.data.end_date,
+          preferred_time: validated.data.preferred_time,
+          preferred_days: validated.data.preferred_days,
+          status: 'pending',
+          payment_method: paymobEnabled ? 'paymob' : 'bank_transfer',
+          payment_status: 'unpaid',
+          payment_reference: orderNumber,
+        })
+        .returning(),
+    ])
     if (!order) {
       return NextResponse.json({ error: 'Failed to create order' }, { status: 500 })
     }

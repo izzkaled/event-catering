@@ -4,6 +4,7 @@ import { auth } from '@/lib/neon-auth'
 import { db } from '@/lib/db'
 import { users, type User } from '@/lib/db/schema'
 import { isAdminUser } from '@/lib/auth/admin'
+import { isPhoneLoginEnabled } from '@/lib/auth/phone-login'
 import { USER_SESSION_COOKIE, verifySessionToken } from '@/lib/auth/session'
 import { normalizePhone } from '@/lib/auth/phone'
 
@@ -28,7 +29,9 @@ export async function getSessionUser(): Promise<SessionUser | null> {
           id?: string
           name?: string | null
           email?: string | null
+          emailVerified?: boolean | null
           phoneNumber?: string | null
+          phoneNumberVerified?: boolean | null
           role?: string | null
         }
       | undefined
@@ -46,9 +49,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
         .limit(1)
 
       // Allowlist only — recompute every request so demotions take effect.
+      // Only identities the auth provider has verified may match the allowlist.
       const role = isAdminUser({
-        email: neonUser.email,
-        phoneNumber: neonUser.phoneNumber,
+        email: neonUser.emailVerified === true ? neonUser.email : null,
+        phoneNumber: neonUser.phoneNumberVerified === true ? neonUser.phoneNumber : null,
       })
         ? 'admin'
         : 'user'
@@ -98,6 +102,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   }
 
   // 2) Phone OTP session cookie
+  if (!isPhoneLoginEnabled()) return null
   const cookieStore = await cookies()
   const token = cookieStore.get(USER_SESSION_COOKIE)?.value
   const payload = await verifySessionToken(token)
@@ -106,7 +111,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const [user] = await db.select().from(users).where(eq(users.id, payload.uid)).limit(1)
   if (!user) return null
 
-  const role = isAdminUser({ email: user.email, phone: user.phone }) ? 'admin' : 'user'
+  // Profile email/phone are user-editable, so admin depends only on the OTP-verified phone.
+  const role = isAdminUser({ phone: payload.phone }) ? 'admin' : 'user'
   if (user.role !== role) {
     await db
       .update(users)
@@ -114,11 +120,14 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       .where(eq(users.id, user.id))
   }
 
-  return toSessionUser({ ...user, role }, 'phone')
+  return toSessionUser(user, role, 'phone')
 }
 
-function toSessionUser(user: User, source: 'neon' | 'phone'): SessionUser {
-  const role = isAdminUser({ email: user.email, phone: user.phone }) ? 'admin' : 'user'
+function toSessionUser(
+  user: User,
+  role: 'admin' | 'user',
+  source: 'neon' | 'phone',
+): SessionUser {
   return {
     id: user.id,
     profileId: user.id,

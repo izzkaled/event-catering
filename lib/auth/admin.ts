@@ -44,6 +44,7 @@ export function isAdminEmail(email: string): boolean {
 /**
  * Admin is granted only via ADMIN_EMAIL / ADMIN_PHONE env allowlist.
  * Do not trust Neon session `role` or a sticky DB role alone.
+ * Callers must pass VERIFIED identities only — never values from the editable `users` profile.
  */
 export function isAdminUser(user: AuthUser | null | undefined): boolean {
   if (!user) return false
@@ -54,9 +55,4 @@ export function isAdminUser(user: AuthUser | null | undefined): boolean {
     if (isAdminPhone(phone)) return true
   }
   return false
-}
-
-/** Recompute role from allowlist on every login / session resolve. */
-export function resolveUserRole(user: AuthUser | null | undefined): 'admin' | 'user' {
-  return isAdminUser(user) ? 'admin' : 'user'
 }

@@ -36,11 +36,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       statusChanged = current.status !== body.status
       newStatus = body.status as OrderStatus
 
-      if (body.status === 'cancelled') {
-        updates.price_omr = '0.00'
-        updates.commission_omr = '0.00'
-        updates.net_revenue_omr = '0.00'
-      }
+      // Amounts stay on cancelled orders: refunds and re-confirmation need them,
+      // and every revenue total already excludes cancelled orders by status.
       if (body.status === 'confirmed' || body.status === 'active') {
         if (!current.end_date && current.start_date) {
           const d = new Date(`${current.start_date}T12:00:00`)

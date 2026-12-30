@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
+import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { otpCodes } from '@/lib/db/schema'
 import { normalizePhone } from '@/lib/auth/phone'
 import { generateOtpCode, hashOtp, OTP_TTL_MS } from '@/lib/auth/otp'
+import { isPhoneLoginEnabled } from '@/lib/auth/phone-login'
 import { sendOtpSms, usesTwilioVerify } from '@/lib/auth/sms'
 import { checkRateLimit, getClientIp } from '@/lib/auth/rate-limit'
 import { requireTurnstile } from '@/lib/cloudflare/turnstile'
@@ -10,6 +12,10 @@ import { requireTurnstile } from '@/lib/cloudflare/turnstile'
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: Request) {
+  if (!isPhoneLoginEnabled()) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  }
+
   const ip = getClientIp(req)
   if (!(await checkRateLimit(`phone-send:${ip}`))) {
     return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
@@ -51,14 +57,26 @@ export async function POST(req: Request) {
 
     // Messages API path: we generate the code and SMS it
     const code = generateOtpCode()
-    await db.insert(otpCodes).values({
-      phone,
-      code_hash: hashOtp(code),
-      expires_at: new Date(Date.now() + OTP_TTL_MS),
-      attempts: 0,
-    })
+    // One live code per phone, so asking for more codes never adds guesses.
+    await db.delete(otpCodes).where(eq(otpCodes.phone, phone))
+    const [otp] = await db
+      .insert(otpCodes)
+      .values({
+        phone,
+        code_hash: hashOtp(code),
+        expires_at: new Date(Date.now() + OTP_TTL_MS),
+        attempts: 0,
+      })
+      .returning({ id: otpCodes.id })
 
-    const result = await sendOtpSms(phone, code)
+    let result: Awaited<ReturnType<typeof sendOtpSms>>
+    try {
+      result = await sendOtpSms(phone, code)
+    } catch (smsError) {
+      // Undelivered code must not stay valid.
+      await db.delete(otpCodes).where(eq(otpCodes.id, otp.id))
+      throw smsError
+    }
     console.info(`[phone OTP] SMS sent via Messages API to ${phone}`)
 
     return NextResponse.json({
@@ -71,12 +89,7 @@ export async function POST(req: Request) {
   } catch (e) {
     console.error('[phone send-otp]', e)
     return NextResponse.json(
-      {
-        error:
-          e instanceof Error
-            ? e.message
-            : 'Failed to send SMS. Check Twilio credentials and Verify service.',
-      },
+      { error: 'Failed to send SMS. Please try again later.' },
       { status: 500 },
     )
   }

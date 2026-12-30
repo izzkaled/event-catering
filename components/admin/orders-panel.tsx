@@ -589,6 +589,7 @@ export function OrdersPanel() {
           <strong className="ltr-data">
             {filtered
               .reduce((s, o) => {
+                if (o.status === 'cancelled') return s
                 const ch = o.payment_channel || channelFromPaymentMethod(o.payment_method)
                 return s + calcCommissionBreakdown(Number.parseFloat(o.price_omr) || 0, ch).ceo
               }, 0)
@@ -601,6 +602,7 @@ export function OrdersPanel() {
           <strong className="ltr-data">
             {filtered
               .reduce((s, o) => {
+                if (o.status === 'cancelled') return s
                 const ch = o.payment_channel || channelFromPaymentMethod(o.payment_method)
                 return s + calcCommissionBreakdown(Number.parseFloat(o.price_omr) || 0, ch).developer
               }, 0)

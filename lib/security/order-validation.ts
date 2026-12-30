@@ -5,11 +5,14 @@ import {
   calcCommission,
   calcNetRevenue,
 } from '@/lib/constants'
-import type { Package } from '@/lib/db/schema'
+import { calculateExperiencePrice, maxOrderGuests } from '@/lib/experience/pricing'
+import type { CatalogService, ExperiencePackage, VenueType } from '@/lib/experience/types'
 
 const MAX_NAME = 120
 const MAX_ADDRESS = 500
 const MAX_NOTES = 2500
+const MAX_SERVICES = 100
+const VENUE_TYPES: VenueType[] = ['indoor', 'outdoor', 'venue']
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export type ValidatedOrderInput = {
@@ -42,9 +45,12 @@ export function isValidEmail(email: string): boolean {
 
 export function validateOrderPayload(
   body: Record<string, unknown>,
-  pkg: Package | undefined,
-): { ok: true; data: ValidatedOrderInput } | { ok: false; error: string } {
-  if (!pkg || !pkg.is_active) {
+  pkg: ExperiencePackage | null | undefined,
+  servicesCatalog: CatalogService[],
+):
+  | { ok: true; data: ValidatedOrderInput }
+  | { ok: false; error: string; code?: 'PRICE_CHANGED'; price_omr?: string } {
+  if (!pkg || !pkg.is_active || pkg.status !== 'published') {
     return { ok: false, error: 'Invalid or inactive package' }
   }
 
@@ -93,29 +99,47 @@ export function validateOrderPayload(
     return { ok: false, error: 'Invalid email address' }
   }
 
-  const basePrice = parseFloat(String(pkg.price_omr))
-  if (!Number.isFinite(basePrice) || basePrice <= 0) {
+  if (!Number.isFinite(pkg.base_price) || pkg.base_price <= 0) {
     return { ok: false, error: 'Invalid package price' }
   }
 
-  // Experience flow may send customized estimate + guest count.
-  const bodyPrice = parseFloat(String(body.price_omr ?? ''))
-  const price =
-    Number.isFinite(bodyPrice) && bodyPrice > 0 && bodyPrice <= basePrice * 20
-      ? bodyPrice
-      : basePrice
-
-  const bodyGuests = Number(body.visits_per_week)
   const visits_per_week =
-    Number.isFinite(bodyGuests) && bodyGuests > 0 && bodyGuests <= 5000
-      ? Math.round(bodyGuests)
-      : pkg.visits_per_week
+    body.visits_per_week == null ? pkg.visits_per_week : Number(body.visits_per_week)
+  if (
+    !Number.isInteger(visits_per_week) ||
+    visits_per_week < 1 ||
+    visits_per_week > maxOrderGuests(pkg)
+  ) {
+    return { ok: false, error: `Guest count must be between 1 and ${maxOrderGuests(pkg)}` }
+  }
 
-  const bodyHours = Number(body.hours_per_visit)
-  const hours_per_visit =
-    Number.isFinite(bodyHours) && bodyHours > 0 && bodyHours <= 72
-      ? Math.round(bodyHours)
-      : pkg.hours_per_visit
+  const venueType = body.venue_type == null || body.venue_type === '' ? null : body.venue_type
+  if (venueType !== null && !VENUE_TYPES.includes(venueType as VenueType)) {
+    return { ok: false, error: 'Invalid venue type' }
+  }
+  const selectedServiceIds = Array.isArray(body.selected_service_ids)
+    ? [...new Set(body.selected_service_ids.map((id) => String(id)))].slice(0, MAX_SERVICES)
+    : []
+
+  // The price is always computed here. The browser's figure is only compared, never stored.
+  const price = calculateExperiencePrice({
+    pkg,
+    guests: visits_per_week,
+    selectedServiceIds,
+    venueType: venueType as VenueType | null,
+    servicesCatalog,
+  }).estimatedTotal
+  if (!Number.isFinite(price) || price <= 0) {
+    return { ok: false, error: 'Invalid package price' }
+  }
+  if (body.price_omr != null && !(Math.abs(Number(body.price_omr) - price) < 0.01)) {
+    return {
+      ok: false,
+      code: 'PRICE_CHANGED',
+      error: 'The price has changed. Refresh the page and review the new total.',
+      price_omr: price.toFixed(2),
+    }
+  }
 
   return {
     ok: true,
@@ -127,7 +151,7 @@ export function validateOrderPayload(
       customer_area,
       notes,
       package_id: pkg.id,
-      hours_per_visit,
+      hours_per_visit: pkg.hours_per_visit,
       visits_per_week,
       visits_per_month: pkg.visits_per_month,
       price_omr: price.toFixed(2),

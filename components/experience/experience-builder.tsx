@@ -24,6 +24,7 @@ import {
   calculateExperiencePrice,
   formatOmr,
   formatServicePriceLabel,
+  maxOrderGuests,
   serviceLineTotal,
 } from '@/lib/experience/pricing'
 import { createEmptyDraft, getActiveDraftId, getDraft, saveDraft } from '@/lib/experience/save'
@@ -256,6 +257,14 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
       router.push('/packages')
       return
     }
+    if (!Number.isInteger(draft.guests) || draft.guests < 1 || draft.guests > maxOrderGuests(pkg)) {
+      toast.error(
+        lang === 'ar'
+          ? `عدد الضيوف يجب أن يكون بين 1 و${maxOrderGuests(pkg)}`
+          : `Guest count must be between 1 and ${maxOrderGuests(pkg)}`,
+      )
+      return
+    }
     if (!draft.date) {
       toast.error(lang === 'ar' ? 'حدّد تاريخ المناسبة' : 'Set the occasion date')
       return
@@ -321,6 +330,9 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
           hours_per_visit: pkg.hours_per_visit,
           visits_per_week: draft.guests,
           visits_per_month: pkg.visits_per_month,
+          selected_service_ids: draft.selectedServiceIds,
+          venue_type: draft.venueType,
+          /** Shown to the customer; the server recomputes and rejects a mismatch. */
           price_omr: String(price.estimatedTotal),
           start_date: draft.date,
           preferred_time: draft.time,
@@ -330,7 +342,10 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
       })
 
       if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null
+        const err = (await res.json().catch(() => null)) as { error?: string; code?: string } | null
+        if (err?.code === 'PRICE_CHANGED' && lang === 'ar') {
+          throw new Error('تغيّر سعر الباقة. حدّث الصفحة وراجع السعر الجديد قبل الإرسال.')
+        }
         throw new Error(err?.error || 'Failed')
       }
       const order = (await res.json()) as { order_number: string; confirmationPath?: string }
@@ -467,7 +482,7 @@ export function ExperienceBuilder({ pkg, services, initialDraftId }: Props) {
                 id="guests"
                 type="number"
                 min={pkg.min_guests}
-                max={Math.max(pkg.max_guests, 500)}
+                max={maxOrderGuests(pkg)}
                 value={draft.guests}
                 onChange={(e) => update({ guests: Number(e.target.value) || 0 })}
                 className="mt-2 h-12 max-w-xs text-lg font-semibold"

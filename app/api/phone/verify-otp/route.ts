@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { and, desc, eq, gt } from 'drizzle-orm'
+import { and, desc, eq, gt, lt, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { otpCodes, users } from '@/lib/db/schema'
 import { normalizePhone } from '@/lib/auth/phone'
@@ -10,6 +10,7 @@ import {
   createSessionToken,
 } from '@/lib/auth/session'
 import { isAdminPhone } from '@/lib/auth/admin'
+import { isPhoneLoginEnabled } from '@/lib/auth/phone-login'
 import { checkOtpSms, usesTwilioVerify } from '@/lib/auth/sms'
 import { checkRateLimit, clearRateLimit, getClientIp } from '@/lib/auth/rate-limit'
 import { requireTurnstile } from '@/lib/cloudflare/turnstile'
@@ -17,6 +18,10 @@ import { requireTurnstile } from '@/lib/cloudflare/turnstile'
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: Request) {
+  if (!isPhoneLoginEnabled()) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  }
+
   const ip = getClientIp(req)
   if (!(await checkRateLimit(`phone-verify:${ip}`))) {
     return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
@@ -60,24 +65,33 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'OTP expired or not found' }, { status: 401 })
       }
 
-      if (latestOtp.attempts >= OTP_MAX_ATTEMPTS) {
+      // Claim one attempt atomically BEFORE checking, so parallel guesses can't pass the limit.
+      const [claimed] = await db
+        .update(otpCodes)
+        .set({ attempts: sql`${otpCodes.attempts} + 1` })
+        .where(and(eq(otpCodes.id, latestOtp.id), lt(otpCodes.attempts, OTP_MAX_ATTEMPTS)))
+        .returning({ id: otpCodes.id })
+      if (!claimed) {
         return NextResponse.json({ error: 'Too many invalid attempts' }, { status: 429 })
       }
 
       if (!verifyOtpCode(code, latestOtp.code_hash)) {
-        await db
-          .update(otpCodes)
-          .set({ attempts: latestOtp.attempts + 1 })
-          .where(eq(otpCodes.id, latestOtp.id))
         return NextResponse.json({ error: 'Invalid OTP code' }, { status: 401 })
       }
 
-      await db.delete(otpCodes).where(eq(otpCodes.id, latestOtp.id))
+      // Single use: only the request that deletes the row may log in.
+      const [consumed] = await db
+        .delete(otpCodes)
+        .where(eq(otpCodes.id, latestOtp.id))
+        .returning({ id: otpCodes.id })
+      if (!consumed) {
+        return NextResponse.json({ error: 'OTP expired or not found' }, { status: 401 })
+      }
     }
   } catch (e) {
     console.error('[phone verify-otp]', e)
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'OTP verification failed' },
+      { error: 'OTP verification failed' },
       { status: 500 },
     )
   }
@@ -85,6 +99,14 @@ export async function POST(req: Request) {
   const role = isAdminPhone(phone) ? 'admin' : 'user'
   const providedName = body?.name?.trim()
   const [existing] = await db.select().from(users).where(eq(users.phone, phone)).limit(1)
+
+  // Phones on email/Google accounts are typed by the user, not verified: never log into those.
+  if (existing?.auth_user_id) {
+    return NextResponse.json(
+      { error: 'This phone number is linked to another account. Sign in with email or Google.' },
+      { status: 409 },
+    )
+  }
 
   let user = existing
   if (!user) {
@@ -111,7 +133,7 @@ export async function POST(req: Request) {
   // Keep verify rate limits — only clear send-for-phone so a verified user can request a new code later if needed.
   await clearRateLimit(`phone-send:${phone}`)
 
-  const token = await createSessionToken(user.id, user.role as 'user' | 'admin')
+  const token = await createSessionToken(user.id, role, phone)
   const res = NextResponse.json({
     success: true,
     user: {

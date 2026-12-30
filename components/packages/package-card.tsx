@@ -7,7 +7,7 @@ import { useLanguage } from '@/components/language-provider'
 import { cn } from '@/lib/utils'
 import type { ExperiencePackage } from '@/lib/experience/types'
 import { formatOmr } from '@/lib/experience/pricing'
-import { guestRangeText, guestsText, packageImage, packageName, priceForGuests } from '@/lib/packages/display'
+import { guestRangeText, packageImage, packageName, priceCoverageText, priceForGuests } from '@/lib/packages/display'
 
 type Props = {
   pkg: ExperiencePackage
@@ -80,7 +80,7 @@ export function PackageCard({
               {formatOmr(price.total, lang)}
             </span>
             <span className="text-sm text-[var(--ink-muted)]">
-              {isAr ? `السعر لـ ${guestsText(price.guests, lang)}` : `for ${guestsText(price.guests, lang)}`}
+              {priceCoverageText(price, lang)}
             </span>
           </p>
         </div>

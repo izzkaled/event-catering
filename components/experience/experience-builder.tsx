@@ -22,6 +22,7 @@ import {
   calculateExperiencePrice,
   formatOmr,
   formatServicePriceLabel,
+  includedGuests,
   LOCATION_FEES,
   maxOrderGuests,
 } from '@/lib/experience/pricing'
@@ -523,8 +524,8 @@ export function ExperienceBuilder({ pkg, services, initialDraftId, initialGuests
                   {guestRangeText(pkg.min_guests, pkg.max_guests, lang)}.{' '}
                   {pkg.per_guest_omr > 0
                     ? isAr
-                      ? `كل ضيف بعد ${pkg.visits_per_week} يضيف ${formatOmr(pkg.per_guest_omr, lang)}.`
-                      : `Each guest above ${pkg.visits_per_week} adds ${formatOmr(pkg.per_guest_omr, lang)}.`
+                      ? `كل ضيف بعد ${includedGuests(pkg)} يضيف ${formatOmr(pkg.per_guest_omr, lang)}.`
+                      : `Each guest above ${includedGuests(pkg)} adds ${formatOmr(pkg.per_guest_omr, lang)}.`
                     : null}
                 </p>
               </Field>
@@ -730,7 +731,14 @@ export function ExperienceBuilder({ pkg, services, initialDraftId, initialGuests
             </div>
           )}
 
-          <div className="mt-8 hidden items-center justify-between gap-3 border-t border-[var(--line)] pt-5 md:flex">
+          {/* Tablets have neither the phone bar nor the side panel, so the total sits here */}
+          <p className="mt-8 hidden items-baseline justify-between border-t border-[var(--line)] pt-5 md:flex lg:hidden">
+            <span className="text-[var(--ink-soft)]">{isAr ? 'الإجمالي المتوقع' : 'Expected total'}</span>
+            <span className="font-ios text-xl font-semibold tabular-nums text-brand-palm">
+              {formatOmr(price.estimatedTotal, lang)}
+            </span>
+          </p>
+          <div className="mt-4 lg:mt-8 hidden items-center justify-between gap-3 md:flex lg:border-t lg:border-[var(--line)] lg:pt-5">
             {step > 0 ? (
               <Button type="button" variant="ghost" disabled={submitting} onClick={back}>
                 {isAr ? 'رجوع' : 'Back'}

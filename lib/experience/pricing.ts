@@ -6,6 +6,18 @@ export function maxOrderGuests(pkg: Pick<ExperiencePackage, 'max_guests'>): numb
   return Math.max(pkg.max_guests, 500)
 }
 
+/**
+ * Guests the listed price covers. A fixed price covers the package's whole range
+ * ("20 to 30 people" is one price up to 30); other packages cover their base count.
+ */
+export function includedGuests(
+  pkg: Pick<ExperiencePackage, 'pricing_model' | 'visits_per_week' | 'max_guests'>,
+): number {
+  return pkg.pricing_model === 'fixed'
+    ? Math.max(pkg.visits_per_week, pkg.max_guests)
+    : pkg.visits_per_week
+}
+
 /** Line total for one service given guest count. */
 export function serviceLineTotal(
   service: Pick<CatalogService, 'price_omr' | 'pricing_model'>,
@@ -45,9 +57,9 @@ export function calculateExperiencePrice(input: {
   servicesCatalog?: CatalogService[]
 }): PriceBreakdown {
   const { pkg, guests, selectedServiceIds, venueType, servicesCatalog } = input
-  const includedGuests = pkg.visits_per_week
+  // Exact, so the total matches the per-guest rate shown to the customer.
   const guestsExtra =
-    guests > includedGuests ? Math.round((guests - includedGuests) * pkg.per_guest_omr) : 0
+    Math.round(Math.max(0, guests - includedGuests(pkg)) * pkg.per_guest_omr * 100) / 100
 
   let services = 0
   let setup = 0
@@ -69,7 +81,8 @@ export function calculateExperiencePrice(input: {
 
   const location = venueType ? LOCATION_FEES[venueType] : 0
   const packageBase = pkg.base_price
-  const estimatedTotal = packageBase + guestsExtra + services + setup + staff + location
+  const estimatedTotal =
+    Math.round((packageBase + guestsExtra + services + setup + staff + location) * 100) / 100
 
   return {
     packageBase,

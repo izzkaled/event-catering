@@ -590,6 +590,14 @@ export function PackageEditor({ packageId }: { packageId?: string }) {
               <option value="starting_from">{tx('يبدأ من', 'Starting from')}</option>
               <option value="custom_quote">{tx('عرض سعر مخصص', 'Custom quote')}</option>
             </select>
+            {form.pricing_model === 'fixed' ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tx(
+                  'السعر نفسه حتى الحد الأقصى للضيوف، وبعده يُضاف سعر «لكل ضيف».',
+                  'One price up to the maximum guests; each guest above it adds the per-guest price.',
+                )}
+              </p>
+            ) : null}
           </div>
           <div>
             <Label>{tx('السعر الأساسي (ر.ع)', 'Base / starting price (OMR)')}</Label>

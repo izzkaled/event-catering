@@ -1,5 +1,5 @@
 import { DEFAULT_PACKAGE_COVER } from '@/lib/packages/cover'
-import { calculateExperiencePrice } from '@/lib/experience/pricing'
+import { calculateExperiencePrice, includedGuests } from '@/lib/experience/pricing'
 import type { ExperiencePackage } from '@/lib/experience/types'
 
 type Lang = 'ar' | 'en'
@@ -59,11 +59,14 @@ export function fitsGuests(
   return guests == null || (guests >= pkg.min_guests && guests <= pkg.max_guests)
 }
 
-/** Package price for a guest count; without one, the count the listed price covers. */
+/** Package price for a guest count; without one, the listed price and the count it covers. */
 export function priceForGuests(pkg: ExperiencePackage, guests: number | null) {
-  const count = guests ?? pkg.visits_per_week
+  const covered = includedGuests(pkg)
+  const count = guests ?? covered
   return {
     guests: count,
+    /** The listed price is the same for every count up to this one. */
+    upTo: guests == null && pkg.pricing_model === 'fixed' && pkg.min_guests < covered,
     total: calculateExperiencePrice({ pkg, guests: count, selectedServiceIds: [] }).estimatedTotal,
   }
 }
@@ -78,6 +81,13 @@ function guestNounAr(n: number) {
 
 export function guestsText(n: number, lang: Lang) {
   return lang === 'ar' ? `${n} ${guestNounAr(n)}` : `${n} ${n === 1 ? 'guest' : 'guests'}`
+}
+
+/** "السعر حتى 30 ضيفًا" for one price across a range, otherwise "السعر لـ 50 ضيفًا". */
+export function priceCoverageText(price: { guests: number; upTo: boolean }, lang: Lang) {
+  const guests = guestsText(price.guests, lang)
+  if (lang === 'ar') return price.upTo ? `السعر حتى ${guests}` : `السعر لـ ${guests}`
+  return price.upTo ? `for up to ${guests}` : `for ${guests}`
 }
 
 /** RLM after Latin codes: "الجوهرة A1 — 20 إلى 30" otherwise renders with 20 and A1 swapped. */

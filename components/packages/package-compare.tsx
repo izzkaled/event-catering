@@ -26,7 +26,7 @@ export function PackageCompare({
       label: isAr ? 'السعر' : 'Price',
       value: (p) => {
         const price = priceForGuests(p, guests)
-        return `${formatOmr(price.total, lang)} ${isAr ? 'لـ' : 'for'} ${guestsText(price.guests, lang)}`
+        return `${formatOmr(price.total, lang)} ${isAr ? (price.upTo ? 'حتى' : 'لـ') : price.upTo ? 'for up to' : 'for'} ${guestsText(price.guests, lang)}`
       },
     },
     {

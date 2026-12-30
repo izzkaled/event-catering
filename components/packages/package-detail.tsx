@@ -9,15 +9,15 @@ import { SearchParamsListener } from '@/components/packages/search-params-listen
 import { IconWhatsApp } from '@/components/brand-icons'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/components/language-provider'
-import { formatOmr } from '@/lib/experience/pricing'
+import { formatOmr, includedGuests } from '@/lib/experience/pricing'
 import type { ExperiencePackage } from '@/lib/experience/types'
 import {
   guestRangeText,
-  guestsText,
   packageImage,
   packageName,
   packagePhotos,
   parseGuests,
+  priceCoverageText,
   priceForGuests,
 } from '@/lib/packages/display'
 import { whatsappHref } from '@/lib/whatsapp'
@@ -107,7 +107,8 @@ export function PackageDetail({ pkg }: { pkg: ExperiencePackage }) {
   const photos = packagePhotos(pkg)
   // Headings only help on long menus; short packages read better as one list.
   const grouped = features.length > 8 ? groupFeatures(features) : null
-  const extraGuests = pkg.max_guests > pkg.visits_per_week && pkg.per_guest_omr > 0
+  const covered = includedGuests(pkg)
+  const extraGuests = pkg.per_guest_omr > 0
 
   const orderLabel = isAr ? 'اطلب هذه الباقة' : 'Order this package'
   const noPaymentNote = isAr
@@ -121,13 +122,13 @@ export function PackageDetail({ pkg }: { pkg: ExperiencePackage }) {
     <>
       <p className="font-ios text-3xl font-semibold text-brand-palm">{formatOmr(price.total, lang)}</p>
       <p className="mt-0.5 text-[var(--ink-soft)]">
-        {isAr ? `السعر لـ ${guestsText(price.guests, lang)}` : `for ${guestsText(price.guests, lang)}`}
+        {priceCoverageText(price, lang)}
       </p>
       {extraGuests ? (
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
           {isAr
-            ? `كل ضيف إضافي بعد ${pkg.visits_per_week}: ${formatOmr(pkg.per_guest_omr, lang)}`
-            : `Each guest above ${pkg.visits_per_week}: ${formatOmr(pkg.per_guest_omr, lang)}`}
+            ? `كل ضيف إضافي بعد ${covered}: ${formatOmr(pkg.per_guest_omr, lang)}`
+            : `Each guest above ${covered}: ${formatOmr(pkg.per_guest_omr, lang)}`}
         </p>
       ) : null}
     </>

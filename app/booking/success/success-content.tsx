@@ -1,5 +1,6 @@
 'use client'
 
+import { WHATSAPP_NUMBER } from '@/lib/whatsapp'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -10,7 +11,6 @@ import { useLanguage } from '@/components/language-provider'
 import { Button } from '@/components/ui/button'
 import { trackEvent } from '@/lib/analytics'
 
-const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP || '96897021006'
 
 type StatusPayload = {
   orderNumber?: string
@@ -201,7 +201,7 @@ export function BookingSuccessContent() {
           <Button
             render={
               <a
-                href={`https://wa.me/${WHATSAPP}`}
+                href={`https://wa.me/${WHATSAPP_NUMBER}`}
                 target="_blank"
                 rel="noopener noreferrer"
               />

@@ -7,7 +7,7 @@ import { useLanguage } from '@/components/language-provider'
 import { cn } from '@/lib/utils'
 import type { ExperiencePackage } from '@/lib/experience/types'
 import { formatOmr } from '@/lib/experience/pricing'
-import { guestRangeText, packageImage, packageName, priceCoverageText, priceForGuests } from '@/lib/packages/display'
+import { cardImage, guestRangeText, packageImage, packageName, priceCoverageText, priceForGuests } from '@/lib/packages/display'
 
 type Props = {
   pkg: ExperiencePackage
@@ -49,7 +49,7 @@ export function PackageCard({
       <Link href={href} className="flex flex-1 sm:flex-col">
         <div className="relative w-28 shrink-0 overflow-hidden sm:h-40 sm:w-full">
           <Image
-            src={packageImage(pkg)}
+            src={cardImage(packageImage(pkg))}
             alt=""
             fill
             className="object-cover transition duration-500 group-hover:scale-[1.03]"

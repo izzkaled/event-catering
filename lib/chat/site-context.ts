@@ -1,9 +1,9 @@
+import { WHATSAPP_NUMBER } from '@/lib/whatsapp'
 import { MUSCAT_AREAS, MUSCAT_AREAS_EN } from '@/lib/constants'
 import { getActivePackagesWithSections } from '@/lib/packages/queries'
 import { toExperiencePackage } from '@/lib/packages/experience-map'
 import type { PackageWithSection } from '@/lib/packages/types'
 
-const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP || '96897021006'
 
 export type ChatSiteContext = {
   packages: Array<{
@@ -82,8 +82,8 @@ export async function buildChatSiteContext(): Promise<ChatSiteContext> {
     }),
     areas_ar: MUSCAT_AREAS,
     areas_en: MUSCAT_AREAS_EN,
-    whatsapp: WHATSAPP,
-    whatsapp_url: `https://wa.me/${WHATSAPP}`,
+    whatsapp: WHATSAPP_NUMBER,
+    whatsapp_url: `https://wa.me/${WHATSAPP_NUMBER}`,
     booking_url: '/booking',
     packages_url: '/packages',
     find_url: '/experience/find',

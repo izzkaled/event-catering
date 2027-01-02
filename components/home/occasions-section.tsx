@@ -7,17 +7,17 @@ import { OCCASION_GROUPS, type OccasionGroupId } from '@/lib/packages/display'
 
 const DETAILS: Record<OccasionGroupId, { image: string; ar: string; en: string }> = {
   work: {
-    image: '/images/brand/story/business.webp',
+    image: '/images/brand/story/business-640.webp',
     ar: 'اجتماعات الشركات والجهات الحكومية والتدريب.',
     en: 'Company and government meetings, and training days.',
   },
   private: {
-    image: '/images/brand/story/individuals.webp',
+    image: '/images/brand/story/individuals-640.webp',
     ar: 'تجمع عائلي، تخرج، استقبال ضيوف أو احتفال.',
     en: 'Family gatherings, graduations, receptions and parties.',
   },
   opening: {
-    image: '/images/brand/story/government.webp',
+    image: '/images/brand/story/government-640.webp',
     ar: 'افتتاح مكتب أو محل، حفل استقبال أو فعالية.',
     en: 'Office or shop openings, receptions and events.',
   },

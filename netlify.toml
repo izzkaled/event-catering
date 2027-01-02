@@ -100,5 +100,5 @@
 # Context: set secrets in Netlify UI → Site configuration → Environment variables
 # Required for auth + admin (see .env.example):
 #   DATABASE_URL, NEON_AUTH_BASE_URL, NEON_AUTH_COOKIE_SECRET, AUTH_SECRET,
-#   INTERNAL_API_SECRET, ADMIN_EMAIL, ADMIN_PHONE, NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_WHATSAPP
+#   INTERNAL_API_SECRET, ADMIN_EMAIL, ADMIN_PHONE, NEXT_PUBLIC_SITE_URL
 # OTP: Neon Auth built-in email only — do NOT enable send.otp webhook / RESEND for OTP.

@@ -1,10 +1,11 @@
 'use client'
 
-import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 const SCENE_MS = 7200
+/** The other scenes load only once the first has had the connection to itself. */
+const PRELOAD_REST_MS = 4000
 
 // Food first: the opening photo should say "catering" before any text is read.
 const SCENES = [
@@ -20,6 +21,7 @@ export function HeroStage({ alt }: { alt: string }) {
   const [cycle, setCycle] = useState(0)
   const [reduced, setReduced] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [loadRest, setLoadRest] = useState(false)
   const prev = (index - 1 + SCENES.length) % SCENES.length
 
   useEffect(() => {
@@ -29,6 +31,12 @@ export function HeroStage({ alt }: { alt: string }) {
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
   }, [])
+
+  useEffect(() => {
+    if (reduced) return
+    const timer = window.setTimeout(() => setLoadRest(true), PRELOAD_REST_MS)
+    return () => window.clearTimeout(timer)
+  }, [reduced])
 
   useEffect(() => {
     if (reduced) return
@@ -111,14 +119,19 @@ export function HeroStage({ alt }: { alt: string }) {
               )}
               style={{ transformOrigin: scene.origin }}
             >
-              <Image
-                src={scene.src}
-                alt={i === 0 ? alt : ''}
-                fill
-                priority={i === 0}
-                sizes="100vw"
-                className="object-cover"
-              />
+              {i === 0 || loadRest ? (
+                // Plain img: next/image is unoptimized here, so it would emit no srcset.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={scene.src}
+                  srcSet={`${scene.src.replace('.webp', '-960.webp')} 960w, ${scene.src} 1280w`}
+                  sizes="100vw"
+                  alt={i === 0 ? alt : ''}
+                  decoding="async"
+                  fetchPriority={i === 0 ? 'high' : 'low'}
+                  className="absolute inset-0 size-full object-cover"
+                />
+              ) : null}
             </div>
           </div>
         )

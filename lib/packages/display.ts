@@ -111,6 +111,11 @@ export function packagePhotos(pkg: Pick<ExperiencePackage, 'gallery'>) {
   return [...new Set((pkg.gallery || []).filter((src) => src && !isPriceSheet(src)))]
 }
 
+/** Stock scenes have a 640px copy; cards never show them wider than about 360px. */
+export function cardImage(src: string) {
+  return src.replace(/^(\/images\/brand\/story\/[a-z]+)\.webp$/, '$1-640.webp')
+}
+
 /** Own cover first, then a real photo of the food, then a scene that suits the occasion. */
 export function packageImage(
   pkg: Pick<ExperiencePackage, 'cover_image' | 'gallery' | 'occasion_types' | 'max_guests'>,

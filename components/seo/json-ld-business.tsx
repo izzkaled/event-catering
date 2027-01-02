@@ -6,8 +6,7 @@ import {
   SITE_URL,
 } from '@/lib/seo'
 
-const AREA_OMAN = { '@type': 'Country' as const, name: 'Oman' }
-
+/** Where we deliver, matching the answer shown on the homepage. */
 const CITIES = [
   'Muscat',
   'Muttrah',
@@ -15,13 +14,9 @@ const CITIES = [
   'Al Amarat',
   'Seeb',
   'Qurayyat',
-  'Salalah',
-  'Sohar',
-  'Nizwa',
-  'Sur',
-  'Ibri',
-  'Barka',
 ]
+
+const AREA_SERVED = CITIES.map((name) => ({ '@type': 'City' as const, name }))
 
 /** LocalBusiness + Organization + Service JSON-LD for broader Google eligibility. */
 export function JsonLdBusiness() {
@@ -48,7 +43,7 @@ export function JsonLdBusiness() {
           'https://wa.me/96897021006',
           'https://www.instagram.com/eventts.om',
         ],
-        areaServed: AREA_OMAN,
+        areaServed: AREA_SERVED,
         knowsAbout: [
           'Event catering',
           'Hospitality packages',
@@ -84,7 +79,7 @@ export function JsonLdBusiness() {
           latitude: 23.588,
           longitude: 58.3829,
         },
-        areaServed: [AREA_OMAN, ...CITIES.map((name) => ({ '@type': 'City', name }))],
+        areaServed: AREA_SERVED,
         openingHoursSpecification: {
           '@type': 'OpeningHoursSpecification',
           dayOfWeek: [

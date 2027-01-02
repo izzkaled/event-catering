@@ -15,26 +15,27 @@ function slugify(input: string) {
 function packageEntry(
   slug: string | null | undefined,
   nameEn: string,
-  now: Date,
+  updatedAt?: Date | string | null,
 ): MetadataRoute.Sitemap[number] | null {
   const safe = (slug || slugify(nameEn) || '').trim()
   if (!safe) return null
   return {
     url: `${SITE_URL}/packages/${safe}`,
-    lastModified: now,
+    // Only a real edit date: Google ignores lastmod once it stops being believable.
+    ...(updatedAt ? { lastModified: new Date(updatedAt) } : {}),
     changeFrequency: 'weekly',
     priority: 0.8,
   }
 }
 
-function fallbackPackageEntries(now: Date): MetadataRoute.Sitemap {
-  return FALLBACK_PACKAGES.map((pkg) => packageEntry(pkg.slug, pkg.name_en, now)).filter(
+function fallbackPackageEntries(): MetadataRoute.Sitemap {
+  return FALLBACK_PACKAGES.map((pkg) => packageEntry(pkg.slug, pkg.name_en)).filter(
     (entry): entry is MetadataRoute.Sitemap[number] => entry !== null,
   )
 }
 
-async function loadPackageEntries(now: Date): Promise<MetadataRoute.Sitemap> {
-  const fallback = () => fallbackPackageEntries(now)
+async function loadPackageEntries(): Promise<MetadataRoute.Sitemap> {
+  const fallback = () => fallbackPackageEntries()
 
   try {
     const timedOut = new Promise<'timeout'>((resolve) => {
@@ -52,34 +53,38 @@ async function loadPackageEntries(now: Date): Promise<MetadataRoute.Sitemap> {
     }
 
     const entries = result
-      .map((pkg) => packageEntry(pkg.slug, pkg.name_en, now))
+      .map((pkg) => packageEntry(pkg.slug, pkg.name_en, pkg.updated_at))
       .filter((entry): entry is MetadataRoute.Sitemap[number] => entry !== null)
 
-    return entries.length ? entries : fallback()
+    const companies = [...new Set(result.map((pkg) => pkg.supplier_slug).filter(Boolean))]
+    const companyEntries: MetadataRoute.Sitemap = companies.map((slug) => ({
+      url: `${SITE_URL}/packages/company/${slug}`,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    }))
+
+    return entries.length ? [...companyEntries, ...entries] : fallback()
   } catch {
     return fallback()
   }
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date()
-
   // Public marketing URLs only — auth pages add crawl noise without ranking value
   const staticEntries: MetadataRoute.Sitemap = [
-    { url: `${SITE_URL}/`, lastModified: now, changeFrequency: 'weekly', priority: 1 },
-    { url: `${SITE_URL}/packages`, lastModified: now, changeFrequency: 'weekly', priority: 0.95 },
-    { url: `${SITE_URL}/experience/find`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${SITE_URL}/experience`, lastModified: now, changeFrequency: 'weekly', priority: 0.85 },
-    { url: `${SITE_URL}/faq`, lastModified: now, changeFrequency: 'monthly', priority: 0.85 },
-    { url: `${SITE_URL}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.4 },
-    { url: `${SITE_URL}/terms`, lastModified: now, changeFrequency: 'yearly', priority: 0.4 },
+    { url: `${SITE_URL}/`, changeFrequency: 'weekly', priority: 1 },
+    { url: `${SITE_URL}/packages`, changeFrequency: 'weekly', priority: 0.95 },
+    { url: `${SITE_URL}/experience/find`, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${SITE_URL}/faq`, changeFrequency: 'monthly', priority: 0.85 },
+    { url: `${SITE_URL}/privacy`, changeFrequency: 'yearly', priority: 0.4 },
+    { url: `${SITE_URL}/terms`, changeFrequency: 'yearly', priority: 0.4 },
   ]
 
   try {
-    const packageEntries = await loadPackageEntries(now)
+    const packageEntries = await loadPackageEntries()
     return [...staticEntries, ...packageEntries]
   } catch {
     // Absolute last resort — static URLs must always succeed for Google
-    return [...staticEntries, ...fallbackPackageEntries(now)]
+    return [...staticEntries, ...fallbackPackageEntries()]
   }
 }

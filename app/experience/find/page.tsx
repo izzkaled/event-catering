@@ -5,13 +5,13 @@ import { FindExperience } from '@/components/experience/find-experience'
 import {
   getExperiencePackagesCached,
 } from '@/lib/cache/storefront'
-import { SITE_URL } from '@/lib/seo'
+import { SITE_URL, pageOpenGraph } from '@/lib/seo'
 
 export const dynamic = 'force-static'
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: 'صمم ضيافتك | كاترينج مخصص حسب المناسبة في عُمان',
+  title: 'صمم ضيافتك حسب المناسبة في عُمان',
   description:
     'أجب عن بضعة أسئلة وسنرشّح كاترينج وضيافة تناسب مناسبتك وميزانيتك في عُمان.',
   keywords: [
@@ -21,11 +21,11 @@ export const metadata: Metadata = {
     'custom hospitality package',
   ],
   alternates: { canonical: `${SITE_URL}/experience/find` },
-  openGraph: {
+  openGraph: pageOpenGraph({
     title: 'صمم ضيافتك | كاترينج مخصص في عُمان',
     description: 'ترشيح كاترينج وضيافة حسب مناسبتك وميزانيتك في عُمان.',
     url: `${SITE_URL}/experience/find`,
-  },
+  }),
 }
 
 export default async function FindExperiencePage() {

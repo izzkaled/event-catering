@@ -2,20 +2,21 @@ import type { Metadata } from 'next'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { SupplierJoinForm } from '@/components/suppliers/supplier-join-form'
-import { SITE_NAME, SITE_URL } from '@/lib/seo'
+import { SITE_NAME, SITE_URL, pageOpenGraph } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'تسجيل مورد ضيافة | إيفنت كاترينج',
+  title: 'تسجيل مورد ضيافة',
   description:
     'سجّل شركتك كمورد ضيافة على منصة إيفنت كاترينج: بيانات التواصل، الأسعار، نوع المطبخ، وصور المناسبات.',
   robots: { index: false, follow: false },
   alternates: { canonical: `${SITE_URL}/suppliers/join` },
-  openGraph: {
+  openGraph: pageOpenGraph({
     title: `تسجيل مورد | ${SITE_NAME}`,
+    description: 'سجّل شركتك كمورد ضيافة على منصة إيفنت كاترينج.',
     url: `${SITE_URL}/suppliers/join`,
-  },
+  }),
 }
 
 export default function SupplierJoinPage() {

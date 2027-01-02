@@ -43,7 +43,8 @@ export function CinematicWaiting({
         <p className="font-sans text-[10px] font-medium uppercase tracking-[0.38em] text-brand-sand">
           {brandLine}
         </p>
-        <h1 className="mt-3 font-brand text-2xl font-medium tracking-wide sm:text-3xl">{title}</h1>
+        {/* Not a heading: this streams ahead of the page, and would become its first h1. */}
+        <p className="mt-3 font-brand text-2xl font-medium tracking-wide sm:text-3xl">{title}</p>
         <p className="mt-2 max-w-sm text-sm font-light text-muted-foreground">{subtitle}</p>
 
         <div className="mt-8 h-px w-28 overflow-hidden bg-brand-sand/25">

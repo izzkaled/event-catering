@@ -9,7 +9,7 @@ import { PackagesPreview } from '@/components/home/packages-preview'
 import { getExperiencePackagesCached } from '@/lib/cache/storefront'
 import type { ExperiencePackage } from '@/lib/experience/types'
 import { JsonLdBusiness } from '@/components/seo/json-ld-business'
-import { SEO_DESCRIPTION, SEO_TITLE_DEFAULT, SITE_URL } from '@/lib/seo'
+import { SEO_DESCRIPTION, SEO_TITLE_DEFAULT, SITE_URL, pageOpenGraph } from '@/lib/seo'
 
 /** Marketing homepage — static shell + ISR revalidation for CDN absorption. */
 export const dynamic = 'force-static'
@@ -19,11 +19,11 @@ export const metadata: Metadata = {
   title: { absolute: SEO_TITLE_DEFAULT },
   description: SEO_DESCRIPTION,
   alternates: { canonical: '/' },
-  openGraph: {
+  openGraph: pageOpenGraph({
     title: SEO_TITLE_DEFAULT,
     description: SEO_DESCRIPTION,
     url: SITE_URL,
-  },
+  }),
 }
 
 /** Up to three examples: what admins marked popular/featured, topped up by price. */

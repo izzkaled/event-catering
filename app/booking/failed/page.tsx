@@ -1,5 +1,6 @@
 'use client'
 
+import { WHATSAPP_NUMBER } from '@/lib/whatsapp'
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -9,7 +10,6 @@ import { SiteFooter } from '@/components/site-footer'
 import { useLanguage } from '@/components/language-provider'
 import { Button } from '@/components/ui/button'
 
-const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP || '96897021006'
 
 function FailedInner() {
   const params = useSearchParams()
@@ -45,7 +45,7 @@ function FailedInner() {
         <Button
           render={
             <a
-              href={`https://wa.me/${WHATSAPP}`}
+              href={`https://wa.me/${WHATSAPP_NUMBER}`}
               target="_blank"
               rel="noopener noreferrer"
             />

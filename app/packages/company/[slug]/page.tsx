@@ -9,7 +9,7 @@ import {
   getStorefrontSuppliersCached,
 } from '@/lib/cache/storefront'
 import { toExperiencePackage } from '@/lib/packages/experience-map'
-import { SITE_URL } from '@/lib/seo'
+import { SITE_URL, pageOpenGraph } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 export const dynamicParams = true
@@ -29,22 +29,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!supplier) {
     return { title: 'شركة غير موجودة' }
   }
-  const titleAr = `${supplier.name_ar} | باقات الضيافة`
-  const titleEn = `${supplier.name_en} | Hospitality packages`
+  const title = `باقات ${supplier.name_ar} وأسعارها في مسقط`
   const description =
     supplier.description_ar ||
     supplier.description_en ||
     `باقات ${supplier.name_ar} للضيافة والكاترينج.`
 
   return {
-    title: titleAr,
+    title,
     description,
     alternates: { canonical: `${SITE_URL}/packages/company/${slug}` },
-    openGraph: {
-      title: titleEn,
+    openGraph: pageOpenGraph({
+      title,
       description,
       url: `${SITE_URL}/packages/company/${slug}`,
-    },
+    }),
   }
 }
 

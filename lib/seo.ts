@@ -91,14 +91,8 @@ export const SEO_KEYWORDS = [
   'ضيافة ورش عمل',
   'بوفيه مناسبات عمان',
   'تموين مناسبات مسقط',
-  // Cities / regions AR (nationwide coverage)
-  'كاترينج مسقط',
-  'كاترينج صلالة',
-  'كاترينج صحار',
-  'كاترينج نزوى',
-  'كاترينج البريمي',
+  // Cities AR (delivery area is Muscat governorate)
   'ضيافة مسقط',
-  'ضيافة صلالة',
   // EN intents
   'catering Oman',
   'event catering Oman',
@@ -113,8 +107,25 @@ export const SEO_KEYWORDS = [
   'private event catering Oman',
   'customize catering experience',
   'online catering request Oman',
-  'catering Salalah',
-  'catering Sohar',
 ]
 
-export const OG_IMAGE = '/images/brand/brand-table.webp'
+/** JPEG at 1200×630: WhatsApp and some other link previews skip WebP. */
+export const OG_IMAGE = '/images/brand/og-cover.jpg'
+
+/**
+ * Open Graph block for a page. Next replaces the layout's `openGraph` wholesale
+ * instead of merging it, so a page that sets only a title loses its share image.
+ */
+export function pageOpenGraph(page: { title: string; description: string; url: string; image?: string }) {
+  return {
+    type: 'website' as const,
+    locale: 'ar_OM',
+    siteName: SITE_NAME,
+    title: page.title,
+    description: page.description,
+    url: page.url,
+    images: page.image
+      ? [{ url: page.image, alt: page.title }]
+      : [{ url: OG_IMAGE, width: 1200, height: 630, alt: page.title }],
+  }
+}

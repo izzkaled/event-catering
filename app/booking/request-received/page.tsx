@@ -1,5 +1,6 @@
 'use client'
 
+import { WHATSAPP_NUMBER } from '@/lib/whatsapp'
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -14,7 +15,6 @@ function RequestReceivedInner() {
   const orderNumber = params.get('order') || '---'
   const { lang } = useLanguage()
   const ar = lang === 'ar'
-  const whatsapp = (process.env.NEXT_PUBLIC_WHATSAPP || '96897021006').replace(/\D/g, '')
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-16 text-center">
@@ -63,7 +63,7 @@ function RequestReceivedInner() {
         <Button
           render={
             <a
-              href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(
+              href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
                 ar
                   ? `مرحباً، بخصوص طلبي ${orderNumber}`
                   : `Hello, regarding my request ${orderNumber}`,

@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
@@ -8,6 +9,12 @@ import { parseGuests } from '@/lib/packages/display'
 import { getActiveServices, getExperiencePackageBySlug, incrementPackageStat } from '@/lib/packages/queries'
 
 export const dynamic = 'force-dynamic'
+
+/** Order form for a chosen package; the package page itself is what should rank. */
+export const metadata: Metadata = {
+  title: 'خصّص طلبك',
+  robots: { index: false, follow: true },
+}
 
 type Props = {
   searchParams: Promise<{ package?: string; experience?: string; request?: string; guests?: string }>

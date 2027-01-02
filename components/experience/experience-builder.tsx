@@ -27,7 +27,7 @@ import {
   maxOrderGuests,
 } from '@/lib/experience/pricing'
 import { createEmptyDraft, getActiveDraftId, getDraft, saveDraft } from '@/lib/experience/save'
-import { guestRangeText, packageImage, packageName } from '@/lib/packages/display'
+import { cardImage, guestRangeText, packageImage, packageName } from '@/lib/packages/display'
 import { weekdayArFromIsoDate } from '@/lib/packages/semantics'
 import type {
   CatalogService,
@@ -463,7 +463,7 @@ export function ExperienceBuilder({ pkg, services, initialDraftId, initialGuests
 
       <div className="mt-5 flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-white p-3">
         <span className="relative size-16 shrink-0 overflow-hidden rounded-xl">
-          <Image src={packageImage(pkg)} alt="" fill className="object-cover" sizes="64px" />
+          <Image src={cardImage(packageImage(pkg))} alt="" fill className="object-cover" sizes="64px" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-ios font-semibold leading-snug">{packageName(pkg, lang)}</p>

@@ -1,5 +1,6 @@
 'use client'
 
+import { WHATSAPP_NUMBER } from '@/lib/whatsapp'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CaretLeft, CaretRight, Check, Translate, UserCircle } from '@phosphor-icons/react'
@@ -7,7 +8,6 @@ import { IconInstagram, IconWhatsApp } from '@/components/brand-icons'
 import { useLanguage } from '@/components/language-provider'
 import { cn } from '@/lib/utils'
 
-const WHATSAPP = (process.env.NEXT_PUBLIC_WHATSAPP || '96897021006').replace(/\D/g, '')
 const INSTAGRAM =
   process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() ||
   'https://www.instagram.com/eventts.om?dmpr=dXIwM21rdjkwbGNr'
@@ -121,7 +121,7 @@ export function SettingsPanel() {
         </h2>
         <div className="divide-y divide-[var(--line)] overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
           <a
-            href={`https://wa.me/${WHATSAPP}`}
+            href={`https://wa.me/${WHATSAPP_NUMBER}`}
             target="_blank"
             rel="noopener noreferrer"
             className={rowClass}

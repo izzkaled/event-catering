@@ -8,7 +8,9 @@ import { JsonLdPackage } from '@/components/seo/json-ld-package'
 import {
   getPublishedPackageBySlugCached,
 } from '@/lib/cache/storefront'
-import { SITE_NAME, SITE_URL } from '@/lib/seo'
+import { formatOmr } from '@/lib/experience/pricing'
+import { guestRangeText, packageImage, priceForGuests } from '@/lib/packages/display'
+import { SITE_NAME, SITE_NAME_AR, SITE_URL, pageOpenGraph } from '@/lib/seo'
 
 export const revalidate = 60
 
@@ -20,36 +22,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const pkg = await getPublishedPackageBySlugCached(slug)
   if (!pkg) return { title: 'Package' }
-  const title = `${pkg.name_ar} | ${pkg.name_en}`
-  const description =
-    [pkg.description_ar, pkg.description_en].filter(Boolean).join(' ') ||
-    `${pkg.name_ar} — ${SITE_NAME}`
+  const title = pkg.name_ar
+  // Several packages share one description, so price and guest count keep each snippet distinct.
+  const price = priceForGuests(pkg, null)
+  const description = [
+    pkg.description_ar?.trim().replace(/[.\s]+$/, ''),
+    `${formatOmr(price.total, 'ar')}، ${guestRangeText(pkg.min_guests, pkg.max_guests, 'ar')}`,
+    `اطلبها أونلاين من ${pkg.supplier_name_ar || SITE_NAME_AR} في مسقط`,
+  ]
+    .filter(Boolean)
+    .join('. ')
   const url = `${SITE_URL}/packages/${slug}`
+  const image = packageImage(pkg)
   return {
     title,
     description,
     keywords: [pkg.name_ar, pkg.name_en, 'ضيافة', 'كاترينج', 'Event Catering Oman', SITE_NAME],
     alternates: { canonical: url },
-    openGraph: {
+    openGraph: pageOpenGraph({
       title,
       description,
       url,
-      type: 'website',
-      images: pkg.cover_image
-        ? [
-            {
-              url: pkg.cover_image.startsWith('http')
-                ? pkg.cover_image
-                : `${SITE_URL}${pkg.cover_image.startsWith('/') ? '' : '/'}${pkg.cover_image}`,
-            },
-          ]
-        : undefined,
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-    },
+      // Stock scenes say nothing about this package; use the share cover for those.
+      image: image.startsWith('/images/brand/') ? undefined : image,
+    }),
   }
 }
 

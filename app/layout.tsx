@@ -9,15 +9,14 @@ import { SplashScreen } from '@/components/splash-screen'
 import { SiteAnalyticsProvider } from '@/components/analytics/site-analytics-provider'
 import { getGoogleSiteVerification } from '@/lib/analytics'
 import {
-  OG_IMAGE,
   SEO_DESCRIPTION,
   SEO_DESCRIPTION_AR,
-  SEO_DESCRIPTION_EN,
   SEO_KEYWORDS,
   SEO_TITLE_DEFAULT,
-  SEO_TITLE_EN,
   SITE_NAME,
+  SITE_NAME_AR,
   SITE_URL,
+  pageOpenGraph,
 } from '@/lib/seo'
 import { googleFontsThemeHref, siteThemeCssVars } from '@/lib/site-theme-catalog'
 import { getSiteTheme } from '@/lib/site-theme'
@@ -29,7 +28,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: SEO_TITLE_DEFAULT,
-    template: `%s | ${SITE_NAME}`,
+    template: `%s | ${SITE_NAME_AR}`,
   },
   description: SEO_DESCRIPTION,
   keywords: SEO_KEYWORDS,
@@ -39,37 +38,14 @@ export const metadata: Metadata = {
   publisher: SITE_NAME,
   category: 'event catering',
   classification: 'Event Catering — Catering, Hospitality & Occasions across Oman',
-  alternates: {
-    canonical: '/',
-    languages: {
-      'ar-OM': '/',
-      'en-OM': '/',
-      'x-default': '/',
-    },
-  },
-  openGraph: {
-    type: 'website',
-    locale: 'ar_OM',
-    alternateLocale: ['en_OM'],
-    url: SITE_URL,
-    siteName: SITE_NAME,
+  // No canonical here: pages inherit it, and would declare themselves copies of the homepage.
+  openGraph: pageOpenGraph({
     title: SEO_TITLE_DEFAULT,
     description: SEO_DESCRIPTION_AR,
-    images: [
-      {
-        url: OG_IMAGE,
-        width: 1200,
-        height: 630,
-        alt: 'إيفنت كاترينج — كاترينج وضيافة مناسبات في عُمان',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: SEO_TITLE_EN,
-    description: SEO_DESCRIPTION_EN,
-    images: [OG_IMAGE],
-  },
+    url: SITE_URL,
+  }),
+  // Title, description and image fall back to each page's Open Graph values.
+  twitter: { card: 'summary_large_image' },
   robots: {
     index: true,
     follow: true,

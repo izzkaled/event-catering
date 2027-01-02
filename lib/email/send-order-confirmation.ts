@@ -1,3 +1,4 @@
+import { WHATSAPP_NUMBER } from '@/lib/whatsapp'
 import { eq } from 'drizzle-orm'
 import { Resend } from 'resend'
 import { getAdminEmails } from '@/lib/auth/admin'
@@ -183,7 +184,7 @@ export async function sendOrderConfirmation(input: {
   const resendKey = process.env.RESEND_API_KEY?.trim()
   const adminEmails = getAdminEmails()
   const siteUrl = SITE_URL
-  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP || '96897021006'
+  const whatsapp = WHATSAPP_NUMBER
   const from = getResendFromAddress()
 
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1)

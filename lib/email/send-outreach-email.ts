@@ -1,3 +1,4 @@
+import { WHATSAPP_NUMBER } from '@/lib/whatsapp'
 import { Resend } from 'resend'
 import { emailLogoHtml } from '@/lib/email/brand-header'
 import { escapeHtml } from '@/lib/security/escape-html'
@@ -64,7 +65,7 @@ export async function sendOutreachEmail(input: OutreachEmailInput) {
 
   const resend = new Resend(apiKey)
   const siteUrl = SITE_URL
-  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP || '96897021006'
+  const whatsapp = WHATSAPP_NUMBER
   const companyLine = input.companyName?.trim()
     ? `<p style="color:#64748b;font-size:13px">إلى: ${escapeHtml(input.companyName.trim())}</p>`
     : ''

@@ -18,17 +18,17 @@ import {
 import { FooterSkyline } from '@/components/footer-skyline'
 import { useLanguage } from '@/components/language-provider'
 import { cn } from '@/lib/utils'
+import { PHONE_DISPLAY, WHATSAPP_NUMBER } from '@/lib/whatsapp'
 
-const WHATSAPP = (process.env.NEXT_PUBLIC_WHATSAPP || '96897021006').replace(/\D/g, '')
-const PHONE_DISPLAY = '+968 9702 1006'
 const EMAIL = 'Izzkaled@gmail.com'
 const MAPS_URL = 'https://maps.google.com/?q=Muscat,Oman'
 const INSTAGRAM =
   process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() ||
   'https://www.instagram.com/eventts.om?dmpr=dXIwM21rdjkwbGNr'
+// Shown only when a real profile URL is configured, never the network's homepage.
 const FACEBOOK =
-  process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() || 'https://www.facebook.com/'
-const TIKTOK = process.env.NEXT_PUBLIC_TIKTOK_URL?.trim() || 'https://www.tiktok.com/'
+  process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() || ''
+const TIKTOK = process.env.NEXT_PUBLIC_TIKTOK_URL?.trim() || ''
 
 function SocialCircle({
   href,
@@ -98,19 +98,23 @@ export function SiteFooter() {
           <IconInstagram className="size-5" />
         </SocialCircle>
       </li>
-      <li>
-        <SocialCircle href={FACEBOOK} label="Facebook" className="size-9 sm:size-11 [&_svg]:size-4 sm:[&_svg]:size-5">
-          <IconFacebook className="size-5" />
-        </SocialCircle>
-      </li>
-      <li>
-        <SocialCircle href={TIKTOK} label="TikTok" className="size-9 sm:size-11 [&_svg]:size-4 sm:[&_svg]:size-5">
-          <IconTikTok className="size-5" />
-        </SocialCircle>
-      </li>
+      {FACEBOOK ? (
+        <li>
+          <SocialCircle href={FACEBOOK} label="Facebook" className="size-9 sm:size-11 [&_svg]:size-4 sm:[&_svg]:size-5">
+            <IconFacebook className="size-5" />
+          </SocialCircle>
+        </li>
+      ) : null}
+      {TIKTOK ? (
+        <li>
+          <SocialCircle href={TIKTOK} label="TikTok" className="size-9 sm:size-11 [&_svg]:size-4 sm:[&_svg]:size-5">
+            <IconTikTok className="size-5" />
+          </SocialCircle>
+        </li>
+      ) : null}
       <li>
         <SocialCircle
-          href={`https://wa.me/${WHATSAPP}`}
+          href={`https://wa.me/${WHATSAPP_NUMBER}`}
           label="WhatsApp"
           className="size-9 sm:size-11 [&_svg]:size-4 sm:[&_svg]:size-5"
         >
@@ -193,7 +197,7 @@ export function SiteFooter() {
               <ul className="mt-3 flex flex-col gap-3.5 text-[15px]">
                 <li>
                   <a
-                    href={`tel:+${WHATSAPP}`}
+                    href={`tel:+${WHATSAPP_NUMBER}`}
                     className="flex min-h-11 items-start gap-2.5 text-[var(--ink-soft)] transition hover:text-brand-palm"
                   >
                     <Phone className="mt-0.5 size-4 shrink-0 text-brand-palm" strokeWidth={2} />
@@ -228,8 +232,8 @@ export function SiteFooter() {
         <div className="border-t border-[var(--line)]">
           <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-4 text-[0.7rem] text-[var(--ink-muted)] sm:gap-4 sm:text-xs">
             <div className="flex w-full flex-col items-center justify-between gap-3 sm:flex-row">
-              <p className="text-center sm:text-start">
-                © 2026 Event Catering. {isAr ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}
+              <p className="text-center sm:text-start" suppressHydrationWarning>
+                © {new Date().getFullYear()} Event Catering. {isAr ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}
               </p>
 
               <nav

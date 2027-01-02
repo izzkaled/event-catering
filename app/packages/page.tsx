@@ -3,13 +3,13 @@ import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { PackagesCatalog } from '@/components/packages/packages-catalog'
 import { getExperiencePackagesCached } from '@/lib/cache/storefront'
-import { SITE_URL } from '@/lib/seo'
+import { SITE_URL, pageOpenGraph } from '@/lib/seo'
 
 export const dynamic = 'force-static'
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: 'باقات كاترينج وضيافة في مسقط بالأسعار | إيفنت كاترينج',
+  title: 'باقات كاترينج وضيافة في مسقط بالأسعار',
   description:
     'قارن باقات الكاترينج والضيافة من شركات في مسقط حسب عدد الضيوف والمناسبة، مع السعر وما تشمله كل باقة.',
   keywords: [
@@ -20,11 +20,11 @@ export const metadata: Metadata = {
     'catering companies Oman',
   ],
   alternates: { canonical: `${SITE_URL}/packages` },
-  openGraph: {
+  openGraph: pageOpenGraph({
     title: 'باقات كاترينج وضيافة في مسقط بالأسعار',
     description: 'قارن الباقات حسب عدد الضيوف والمناسبة.',
     url: `${SITE_URL}/packages`,
-  },
+  }),
 }
 
 export default async function PackagesPage() {
